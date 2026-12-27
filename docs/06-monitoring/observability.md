@@ -71,6 +71,7 @@ daño colateral a los demás servicios, que es el riesgo real de haber elegido u
 sequenceDiagram
     autonumber
     participant F as Frigate (/api/metrics, MQTT)
+    participant R as Recolector y Thor (nidavellir)
     participant P as Prometheus (evalua reglas)
     participant A as Alertmanager
     participant M as Broker MQTT de la plataforma
@@ -78,9 +79,11 @@ sequenceDiagram
     participant J as Jeremi (on-call)
     participant D as Bitacora de incidentes
 
-    loop en cada scrape
-        P->>F: GET /api/metrics
-        F-->>P: cpu, storage, camera_fps, skipped_fps
+    loop cada 30 s
+        R->>F: GET /api/metrics dentro del contenedor
+        F-->>R: storage, camera_fps, skipped_fps
+        P->>R: GET /fenrir.prom
+        R-->>P: series permitidas, cgroup y fenrir_up
     end
 
     alt condicion cumplida durante todo el for de la regla
@@ -111,17 +114,16 @@ solo se anota **dónde se engancha la telemetría** (regla anti-ruido: un objeto
 
 | Nodo del despliegue | Qué se recolecta | Cómo | Retención de la señal |
 |---|---|---|---|
-| Contenedor `fenrir-frigate` | Métricas Prometheus | Scrape de Prometheus desde el appliance; vía por definir en HIG-338 | La del TSDB de Prometheus |
+| Contenedor `fenrir-frigate` | Métricas Prometheus | Recolector local que escribe `fenrir.prom`; Thor lo sirve solo al appliance (ADR-0010) | La del TSDB de Prometheus |
 | Contenedor `fenrir-frigate` | Eventos y disponibilidad | MQTT `frigate/#` en el broker del appliance, a través de la LAN | Igual que los eventos |
 | Contenedor `fenrir-frigate` | Logins fallidos de la UI (A09) | `docker logs fenrir-frigate` | 30 MB por rotación (3×10 MB) |
 | `nidavellir` | CPU, carga, memoria, swap y sistemas de ficheros | `node_exporter` o el recolector que ya use la plataforma: se decide en HIG-345 | La del TSDB |
 | `/srv/fenrir` | Ocupación, desde dos vantajes | `frigate_storage_*` y la métrica de host del disco dedicado. **Si discrepan, algo está montado distinto de lo que la documentación asume** | La del TSDB |
 | `/srv/fenrir` | Ocupación | Métrica de storage; `df -h` como respaldo | Manual |
 
-**Cómo se alcanza el 5000 sin publicarlo.** Frigate se une a la red Docker de la plataforma
-(ADR-0008), donde ya viven el broker, Node-RED, Prometheus y Alertmanager. Prometheus raspa
-`fenrir:5000` por esa red. Así **ni el 5000 ni el 1883 se publican en ninguna interfaz**:
-T6 pasa de "mitigado no publicando el puerto" a "no hay superficie que mitigar".
+**Cómo se alcanza el 5000 sin publicarlo.** Un recolector en `nidavellir` lo consulta desde
+dentro del contenedor y escribe un fichero que Thor sirve solo al appliance (ADR-0010). El 5000 no se
+publica en ninguna interfaz.
 
 ## Alertas
 
@@ -129,7 +131,7 @@ T6 pasa de "mitigado no publicando el puerto" a "no hay superficie que mitigar".
 
 | Alerta | Condición | Severidad | Traza | Runbook |
 |---|---|---|---|---|
-| `FenrirCaido` | `up{job="fenrir"}` = 0 durante 2 min. **Con `mem_limit`, un reinicio repetido suele ser OOM del contenedor**: confirmar con `docker inspect fenrir-frigate --format '{{.State.OOMKilled}}'` | **Crítica** | A10, T7 | I-4 |
+| `FenrirCaido` | `up{job="fenrir"}` = 0 durante 2 min; **pasa a `fenrir_up`** en HIG-355, porque con ADR-0010 `up` mide el servidor de ficheros y no a Frigate. **Con `mem_limit`, un reinicio repetido suele ser OOM del contenedor**: confirmar con `docker inspect fenrir-frigate --format '{{.State.OOMKilled}}'` | **Crítica** | A10, T7 | I-4 |
 | `CamaraCaida` | `frigate_camera_fps` = 0 durante 5 min | **Crítica** | RF01 | I-1 |
 | `DiscoNvrAlto` | Ocupación de `/media/frigate` >85 % durante 15 min | Media | T1 | I-2 |
 | `DiscoNvrCritico` | Ídem >92 % durante 5 min | **Crítica** | T1 | I-2 |

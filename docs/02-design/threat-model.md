@@ -29,7 +29,7 @@ es el insumo de este análisis — no se duplica (regla anti-ruido). Trust bound
 |---|---|---|---|---|---|---|
 | UI Frigate (8971) | Fuerza bruta login → password fuerte, LAN-only | Config alterada → permisos 600 y git | Sin log centralizado (aceptado MVP) | Sesiones robadas en LAN → riesgo bajo, HTTPS interno | Flood LAN (bajo) | Puerto 5000 sin auth → **no publicado** |
 | Streams RTSP cámaras | Cámara falsa suplanta IP → reserva DHCP + credencial por cámara | Inyección de video (MITM LAN) → aceptado L1, LAN física controlada | — | **Video y credenciales en claro** → confinado a LAN, VLAN futura | Desconexión de cámara → watchdog `frigate/available` | Firmware cámara comprometido → egress deny, actualizaciones |
-| Broker MQTT de la plataforma (1883) | Cliente anónimo → `allow_anonymous false` + passwd | Publicación de eventos falsos → credencial única por cliente | — | Metadatos de presencia en topics → auth obligatoria | Flood de publish → solo clientes autenticados; la ACL limita a `frigate` a `frigate/#` | — |
+| Broker MQTT de la plataforma (1883) | Cliente anónimo → `allow_anonymous false` + passwd | Publicación de eventos falsos → credencial única por cliente. **Órdenes a Frigate** (parar la grabación) → nadie más escribe en `frigate/#` y Frigate no lo lee (ADR-0010) | — | Metadatos de presencia en topics → auth obligatoria | Flood de publish → solo clientes autenticados; la ACL limita a `frigate` a `frigate/#` | — |
 | Media store (disco dedicado) | — | Borrado/alteración local → acceso físico controlado | — | Robo del disco → sin cifrado, riesgo asumido. **El respaldo duplica la exposición al NAS (T8)** | **Disco lleno** → retención + purga + alerta al 85 % | — |
 | Host compartido (`nidavellir`) | — | — | — | — | **Detector CPU compite con los demás servicios** → `cpus: 2.0`, límite de fps y palancas de ADR-0009. **Memoria**: sin `mem_limit` el OOM killer elige víctima por heurística → límite por contenedor (T7) | Escape de contenedor → imagen oficial pineada, sin privileged |
 
@@ -52,7 +52,7 @@ quadrantChart
     T6 Puerto 5000 sin auth: [0.3, 0.8]
     T7 Agotamiento de memoria: [0.35, 0.6]
     T8 Copia en el NAS: [0.3, 0.6]
-    T9 MQTT y metricas en la LAN: [0.45, 0.4]
+    T9 MQTT y metricas en la LAN: [0.4, 0.3]
 ```
 
 | ID | Amenaza | D | R | E | A | D | Score | Control / ADR |
@@ -65,7 +65,7 @@ quadrantChart
 | T4 | C310 comprometida pivotea o exfiltra | 7 | 5 | 6 | 7 | 6 | **6.2 (sin control)** / 5.4 (con él) | Egress deny de las cámaras en nftables, **obligatorio antes de desplegar** (HIG-351). El movimiento dentro de la LAN se trata aparte: VLAN o riesgo aceptado por escrito |
 | T8 | El respaldo crea una segunda ubicación de video Confidencial: comprometer o robar el NAS expone el mismo material que proteger el appliance | 6 | 4 | 4 | 5 | 5 | 4.8 | Solo alertas, snapshots y `config/` (no el continuo); cuenta SSH dedicada de solo lectura restringida por `command=`; el NAS hereda la clasificación de datos (ADR-0006) |
 | T3 | Sniffing RTSP/credenciales. Se puntúa a 6.0 hasta cerrar la condición de salida de ADR-0007 | 6 | 5 | 6 | 6 | 7 | **6.0 (temporal)** / 4.2 (destino) | Credencial única por cámara y **rotación** antes de desplegar (HIG-351); WPA2/WPA3 fuerte |
-| T9 | Los eventos MQTT y las métricas cruzan la LAN entre `nidavellir` y el appliance: exposición de credenciales y de metadatos de presencia | 4 | 5 | 4 | 4 | 5 | 4.4 | Se decide en HIG-338: cifrar el tramo o aceptarlo por escrito. ACL limitada a `frigate/#`; el puerto 5000 sigue sin publicarse |
+| T9 | Los eventos MQTT y las métricas cruzan la LAN entre `nidavellir` y el appliance: exposición de credenciales y de metadatos de presencia | 3 | 4 | 4 | 3 | 5 | 3.8 | **Aceptada sin cifrar** (ADR-0010). Cuenta MQTT de solo escritura, que no puede dar órdenes a Frigate; sin imágenes por MQTT; métricas por lista cerrada y solo para el appliance; el 5000 sigue sin publicarse |
 
 ## Controles y trazabilidad
 - T1, T2 → `deploy/frigate/config.yml` (retención, fps) + runbook §7 (verificación de carga)
@@ -74,7 +74,8 @@ quadrantChart
 - T4, T5 → reglas nftables del proyecto router (HIG-351 y HIG-348).
 - T5, T6 → `deploy/docker-compose.yml` (mapeo mínimo + bind a la IP LAN; 5000 sin publicar).
 - T3, T4 → condición de salida de ADR-0007, que se completa antes de desplegar (HIG-351).
-- T9 → diseño de la integración entre hosts (HIG-338).
+- T9 → ADR-0010: ACL en Yggdrasil (HIG-344), `mqtt.enabled: false` por cámara (HIG-339) y recolector
+  (HIG-355). Verificación en S-12 y S-13.
 - T8 → ADR-0006: el NAS tira por SSH y el host no monta nada, así que el respaldo no
   añade dependencias ni puntos de bloqueo al host. Verificación en T-19.
 - T7 → `mem_limit` en el contenedor (RNF03) + SLI `frigate_mem_usage_percent` y alerta de
@@ -84,4 +85,4 @@ quadrantChart
   El default de Frigate graba audio (`preset-record-generic-audio-aac`); apagar el micrófono
   en la cámara era un control de un solo punto de fallo.
 - Secretos → `.env` (600) + sustitución `FRIGATE_*`; ADR-0003.
-- Se cierran antes de desplegar: T9 (HIG-338) y T4 (HIG-351).
+- Se cierra antes de desplegar: T4 (HIG-351). T9 queda aceptada en ADR-0010.

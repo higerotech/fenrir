@@ -7,7 +7,7 @@
 * **Versión:** 0.2.0
 * **Gate:** 1
 * **Estilo arquitectónico:** Servicios COTS contenedorizados sobre host compartido (sin código propio)
-* **ADRs relacionadas:** ADR-0001, ADR-0003, ADR-0004, ADR-0008, ADR-0009
+* **ADRs relacionadas:** ADR-0001, ADR-0003, ADR-0004, ADR-0008, ADR-0009, ADR-0010
 
 ## Contextos acotados (DDD)
 | Bounded Context | Responsabilidad | Entidades núcleo |
@@ -40,7 +40,7 @@ C4Container
     Rel(frigate, cfgdb, "Lee config y persiste metadatos en", "ext4 local")
     Rel(frigate, mosquitto, "Publica eventos en", "MQTT 1883 auth")
     Rel(nodered, mosquitto, "Se suscribe a frigate/# en", "MQTT 1883 auth")
-    Rel(prom, frigate, "Recoge metricas de", "Via por definir en HIG-338")
+    Rel(prom, frigate, "Recoge metricas de", "fichero servido por Thor, solo al appliance")
     Rel(jeremi, frigate, "Usa UI autenticada de", "HTTPS 8971 / WebRTC 8555")
 
     UpdateElementStyle(frigate, $bgColor="#1168bd", $fontColor="#ffffff")
@@ -49,8 +49,8 @@ C4Container
 
 **Frontera entre hosts.** El broker y Prometheus están en el appliance de red y Fenrir en
 `nidavellir`, así que ya no comparten red Docker como preveía ADR-0008. Los eventos MQTT y las
-métricas cruzan la LAN. Cómo lo hacen sin publicar el puerto 5000 sin autenticar se diseña en
-HIG-338, y hasta entonces no se despliega.
+métricas cruzan la LAN como fija ADR-0010: una cuenta MQTT de solo escritura y un fichero de métricas
+que solo puede leer el appliance.
 
 Nota C4 Component: los internos de Frigate (go2rtc, detector, recorder) son COTS y su
 descomposición no aporta decisiones propias; se omite por la regla anti-ruido. El
@@ -114,11 +114,12 @@ erDiagram
 | UI + API | `https://<ip-lan>:8971/` | HTTPS | Login Frigate (admin generado al primer arranque) | Jeremi / hogar |
 | Restream | `rtsp://<ip-lan>:8554/<camara>` | RTSP | go2rtc | Consumidores LAN (VLC) |
 | Vivo baja latencia | `:8555` TCP/UDP | WebRTC | Sesión UI | Navegador/móvil (requiere `go2rtc.webrtc.candidates`; sin ellos degrada a MSE y RF04 no se cumple) |
-| Eventos | topic `frigate/events` | MQTT | usuario/clave del broker de la plataforma | Node-RED |
+| Eventos | topic `frigate/events` | MQTT | Usuario `frigate` del broker, solo escritura (ADR-0010) | Node-RED |
 | Disponibilidad | topic `frigate/available` | MQTT | ídem | Node-RED (watchdog) |
+| Métricas | `fenrir.prom`, servido por Thor | HTTP | Solo admite la IP del appliance | Prometheus |
 
-Puerto 5000 (API interna sin auth): **no publicado** fuera del contenedor. Prometheus lo
-necesitaba por la red Docker compartida; la alternativa se decide en HIG-338.
+Puerto 5000 (API interna sin auth): **no publicado** fuera del contenedor. Lo lee
+un recolector desde dentro del contenedor, que escribe `fenrir.prom` (ADR-0010).
 
 ## Patrones de seguridad seleccionados (por amenaza DREAD priorizada)
 | Amenaza | Patrón / Control | OWASP |

@@ -2,7 +2,7 @@
 
 * **Estado:** accepted. **Nota 2026-12-27:** con ADR-0009 Fenrir y el broker quedan en hosts
   distintos y no comparten red Docker. Se mantiene la decisión de no duplicar piezas; el apartado
-  **Red** se rediseña en HIG-338.
+  **Red** lo sustituye ADR-0010.
 * **Fecha:** 2026-09-09
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design

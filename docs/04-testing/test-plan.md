@@ -189,7 +189,8 @@ la última columna. Un caso sin evidencia **no cuenta como aprobado**.
 | S-05 | A3 | Desde una cámara, o simulando su IP, intentar salir a internet | Bloqueado por la regla de egress |
 | S-06 | A4 / T1→T7 | Rellenar `/srv/fenrir` hasta el 92 % con `fallocate` y esperar. Vigilar a la vez `docker exec fenrir-frigate df -h /tmp/cache` y `free -h` | Salta la alerta de watermark; los demás servicios del host no se degradan; **y el `tmpfs` no arrastra la memoria del host**: si Frigate muere, lo hace por su `mem_limit` y no se lleva a otro servicio. **Borrar el archivo al terminar** |
 | S-07 | A5 | `mosquitto_sub -t '#'` sin credenciales contra el broker existente | Rechazado por `allow_anonymous false` |
-| S-12 | ADR-0008 | Con las credenciales de `frigate`, intentar publicar y suscribirse **fuera** de `frigate/#` | Rechazado por el `acl_file`: el usuario del NVR no ve el resto del tráfico del hogar |
+| S-12 | ADR-0008, ADR-0010 | Con las credenciales de `frigate`: publicar fuera de `frigate/#`, suscribirse a cualquier tópico, y publicar `OFF` en `frigate/<camara>/recordings/set` | Lo primero se rechaza, no recibe ningún mensaje y la cámara **sigue grabando** |
+| S-13 | T9, ADR-0010 | Pedir `fenrir.prom` desde un equipo de la LAN que no sea el appliance; buscar en el fichero `rtsp://` y `cmdline`; con `frigate/#` abierto en Nornas, disparar T-04 | Sin respuesta; cero coincidencias; ningún tópico `snapshot` |
 | S-08 | SR05 | `docker image inspect` del digest desplegado contra el registrado en la fase 03 | Coinciden |
 | S-10 | T8 | Desde la cuenta `nvrbackup` por SSH: intentar escribir, borrar o salir del árbol `/srv/fenrir` | Todo rechazado: la clave está restringida por `command=` a rsync de solo lectura |
 | S-09 | A1 | Diez intentos de login fallidos seguidos | Quedan registrados y son revisables en el log (A09) |

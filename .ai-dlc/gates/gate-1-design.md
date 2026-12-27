@@ -21,7 +21,7 @@
 (ADR-0004 1.2.0); arquitectura y threat model describen `nidavellir`. La aprueba Jeremi al fusionar
 su PR. Queda abierto:
 
-- [ ] Diseño de la integración entre hosts: MQTT y métricas (HIG-338, T9)
+- [x] Diseño de la integración entre hosts: MQTT y métricas (ADR-0010, T9)
 
 **Esquema AI-DLC.** Fenrir termina el MVP con estos checklists y no migra a `.ai-dlc/state.yaml`
 ahora: migrar no acerca el despliegue y obligaría a rehacer documentos ya aprobados. Se revisa al

@@ -29,7 +29,15 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
 - **Threat model:** bajan T1 (7.6 → 6.2), T2 (7.2 → 6.6) y T7 (5.4 → 4.6), porque el host ya no es el
   router y el disco es dedicado. T4 se puntúa con y sin su control. Nueva T9: eventos y
   métricas cruzan la LAN entre hosts.
-- **Pendiente:** la integración entre hosts (HIG-338) y los umbrales de las alertas (HIG-345, HIG-355).
+- **Pendiente:** los umbrales de las alertas (HIG-345, HIG-355).
+
+### Integración entre hosts (2026-12-27)
+
+- **ADR-0010:** los eventos van al broker de la plataforma por la LAN y las métricas por un fichero que solo
+  lee el appliance. El puerto 5000 sigue sin publicarse.
+- **La cuenta MQTT de Frigate pasa a solo escritura.** Con la anterior, quien tuviera su credencial podía
+  parar la grabación. Probado con la versión de Mosquitto de la plataforma.
+- **Sin imágenes por MQTT**, que Frigate publica por defecto. T9 baja de 4.4 a 3.8 y se acepta sin cifrar.
 
 ### Documentación sin contradicciones (2026-12-27)
 
