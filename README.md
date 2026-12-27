@@ -39,7 +39,7 @@ que **ningún dato real del despliegue vive en él**:
 | IP LAN del appliance | `.env` (600, gitignored) | `${FRIGATE_LAN_IP}` |
 | IPs de las cámaras | `.env` | `{FRIGATE_CAM1_IP}`, `{FRIGATE_CAM2_IP}` |
 | MACs de las cámaras | dnsmasq del appliance | `<MAC-CAM-1>` |
-| Credenciales RTSP y MQTT | `.env` y `passwd` (ambos gitignored) | `CAMBIAR` |
+| Credenciales RTSP y MQTT | `.env` (gitignored) | `CAMBIAR` |
 | Ubicación de cada cámara | Solo en la UI del NVR | `cam_01`, `cam_02` |
 
 Los valores de ejemplo del `.env.example` usan `192.0.2.0/24`, el rango que RFC 5737

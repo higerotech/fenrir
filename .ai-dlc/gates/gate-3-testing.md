@@ -9,7 +9,7 @@
 - [ ] Matriz OWASP: A01 (login 8971), A02 (puertos/bind), A03 (imagen pineada), A07 (fuerza bruta)
 - [ ] Escenarios de abuso A1–A6 del PRD probados uno a uno, no solo documentados
 - [ ] Transiciones del `stateDiagram` del Segmento verificadas, incluida **purga por retención**
-      (requiere esperar al día 3 / día 14, o forzar con relojes de prueba)
+      (requiere esperar al día 6 / día 15, o forzar con relojes de prueba)
 - [ ] Equivalente DAST: `nmap -Pn <IP-WAN> -p 8971,8554,8555,1883` desde fuera → todo filtrado
 - [ ] Rendimiento dentro de SLO: CPU sostenida <50 %, latencia de vivo ≤2 s (LAN y WireGuard),
       evento en `frigate/events` <3 s tras la detección

@@ -20,7 +20,7 @@ terceros, reutilizando el appliance de red existente.
     cuenta local de cámara y reserva DHCP en dnsmasq.
   - Grabación continua con política de retención + retención extendida de eventos.
   - Detección de objetos (persona/vehículo) por CPU sobre el sub-stream.
-  - Broker MQTT (Mosquitto) para publicar eventos hacia Node-RED.
+  - Publicación de eventos hacia Node-RED por el broker MQTT de la plataforma (ADR-0008).
   - Aceleración de video por hardware (VAAPI / Intel HD 2500, driver i965).
   - Acceso remoto exclusivamente por el túnel WireGuard ya planificado.
 - **No incluye (no-scope):**

@@ -7,7 +7,7 @@
 * **Versión:** 0.1.0
 * **Gate:** 1
 * **Estilo arquitectónico:** Servicios COTS contenedorizados sobre host compartido (sin código propio)
-* **ADRs relacionadas:** ADR-0001, ADR-0002, ADR-0003
+* **ADRs relacionadas:** ADR-0001, ADR-0002, ADR-0003, ADR-0008
 
 ## Contextos acotados (DDD)
 | Bounded Context | Responsabilidad | Entidades núcleo |
@@ -25,10 +25,10 @@ C4Container
     System_Ext(cam1, "Tapo C310 num 1", "RTSP 554 / ONVIF 2020")
     System_Ext(cam2, "Tapo C310 num 2", "RTSP 554 / ONVIF 2020")
     System_Ext(nodered, "Node-RED", "Automatizaciones IoT")
+    System_Ext(mosquitto, "Broker MQTT de la plataforma", "Mosquitto ya existente, otro proyecto (ADR-0008)")
 
     System_Boundary(host, "Appliance i3-3240 (Ubuntu 24.04, tambien router)") {
         Container(frigate, "Frigate 0.17.2", "Docker, Python/ffmpeg, VAAPI i965", "NVR: go2rtc + detector CPU + grabador", $tags="owasp-a01")
-        Container(mosquitto, "Mosquitto 2", "Docker, MQTT", "Broker de eventos con auth por password")
         ContainerDb(media, "Media store", "HDD SATA /srv/fenrir/media", "Segmentos, clips y snapshots (Confidencial)")
         ContainerDb(cfgdb, "Config + SQLite", "/srv/fenrir/config", "config.yml, frigate.db, credenciales UI")
     }
@@ -58,7 +58,7 @@ sequenceDiagram
     participant G as go2rtc/ffmpeg (VAAPI)
     participant D as Detector CPU
     participant R as Grabador
-    participant M as Mosquitto
+    participant M as Broker MQTT
     participant N as Node-RED
     C->>G: RTSP sub-stream 5 fps
     G->>D: frames con movimiento
@@ -70,7 +70,7 @@ sequenceDiagram
     else sin objeto
         D-->>G: descarta frames
     end
-    Note over R: stream1 1080p se graba 24/7 en paralelo
+    Note over R: stream1 2304x1296 se graba 24/7 en paralelo
 ```
 
 ## Ciclo de vida de la entidad núcleo (Segmento de grabación)
@@ -107,7 +107,7 @@ erDiagram
 | UI + API | `https://<ip-lan>:8971/` | HTTPS | Login Frigate (admin generado al primer arranque) | Jeremi / hogar |
 | Restream | `rtsp://<ip-lan>:8554/<camara>` | RTSP | go2rtc | Consumidores LAN (VLC) |
 | Vivo baja latencia | `:8555` TCP/UDP | WebRTC | Sesión UI | Navegador/móvil (requiere `go2rtc.webrtc.candidates`; sin ellos degrada a MSE y RF04 no se cumple) |
-| Eventos | topic `frigate/events` | MQTT | usuario/clave Mosquitto | Node-RED |
+| Eventos | topic `frigate/events` | MQTT | usuario/clave del broker de la plataforma | Node-RED |
 | Disponibilidad | topic `frigate/available` | MQTT | ídem | Node-RED (watchdog) |
 
 Puerto 5000 (API interna sin auth): **no publicado** fuera del contenedor.

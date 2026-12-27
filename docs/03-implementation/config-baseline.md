@@ -8,11 +8,11 @@
 * **Gate:** 2
 * **Rama principal:** main
 * **Estrategia de branching:** trunk-based con ramas cortas por gate
-* **ADRs relacionadas:** ADR-0003 (imagen pineada), ADR-0004 (retención), ADR-0005 (observabilidad)
+* **ADRs relacionadas:** ADR-0003 (imagen pineada), ADR-0004 (retención), ADR-0008 (broker y observabilidad)
 
 ## Qué significa "implementar" en este proyecto
 
-No hay código propio: el sistema es COTS configurado (Frigate + Mosquitto). El artefacto
+No hay código propio: el sistema es COTS configurado (Frigate). El artefacto
 implementado es el **conjunto de archivos de `deploy/`**, y el Gate 2 se traduce así:
 
 | Gate 2 canónico | Equivalente aquí | Evidencia |
@@ -30,7 +30,8 @@ El `classDiagram` de nivel Code no se dibuja: no hay abstracciones propias que d
 |---|---|---|
 | `deploy/docker-compose.yml` | Imágenes, bind de puertos, devices, logging, tmpfs | ADR-0003, T1, T5, T6 |
 | `deploy/frigate/config.yml` | Cámaras, detector, retención, review, audio, WebRTC | RF01–RF05, RNF02, SR06, ADR-0004 |
-| `deploy/mosquitto/mosquitto.conf` | Auth obligatoria del broker | RF05, STRIDE·Mosquitto |
+| `deploy/prometheus/` | Job de scrape y alertas; se instalan en la plataforma | ADR-0008, T1, T2, T7 |
+| `deploy/backup/` | Respaldo al NAS | ADR-0006, T8 |
 | `deploy/.env.example` | Contrato de secretos y de la IP LAN | SR03, T5, RF04 |
 
 Cambios de configuración con impacto en seguridad o en un requisito **no se hacen sueltos**:
@@ -56,7 +57,7 @@ gitGraph
    merge feature/gate-3-verificacion tag: "v0.6.0"
    commit id: "deploy: runbook ejecutado" tag: "v1.0.0"
    branch feature/gate-5-observabilidad
-   commit id: "ops: alertas Node-RED"
+   commit id: "ops: alertas en Prometheus"
    checkout main
    merge feature/gate-5-observabilidad tag: "v1.1.0"
 ```
@@ -136,28 +137,22 @@ Pinear por tag no es suficiente: un tag puede reapuntarse. Fijar y registrar el 
 
 ```bash
 docker pull ghcr.io/blakeblackshear/frigate:0.17.2
-docker pull eclipse-mosquitto:2
 docker image inspect ghcr.io/blakeblackshear/frigate:0.17.2 \
   --format '{{index .RepoDigests 0}}'
-docker image inspect eclipse-mosquitto:2 --format '{{index .RepoDigests 0}}'
 ```
 
 | Imagen | Tag | Digest (rellenar en el despliegue) | Escaneo |
 |---|---|---|---|
 | `ghcr.io/blakeblackshear/frigate` | `0.17.2` | `sha256:…` | `trivy image` / `docker scout cves` |
-| `eclipse-mosquitto` | `2` | `sha256:…` | ídem |
 
-`eclipse-mosquitto:2` es un tag **móvil** (sigue la serie 2.x). Es una decisión distinta a la
-de Frigate y consciente: el broker no tiene schema de config que rompa entre parches y los
-arreglos de seguridad interesan pronto. Si se prefiere reproducibilidad estricta, sustituir
-por el digest fijado arriba.
+La imagen del broker no aparece aquí: la gobierna el proyecto de la plataforma (ADR-0008).
 
 Antes de cualquier subida de versión: leer las release notes del tag destino, hacer backup de
 `/srv/fenrir/config` (incluye `frigate.db`) y seguir el flujo del §9 del runbook.
 
 ## Secretos (OWASP A02)
 
-- `.env` (modo 600) y `deploy/mosquitto/passwd` están en `.gitignore`; el repo solo lleva
+- `.env` (modo 600) está en `.gitignore`; el repo solo lleva
   `.env.example` con valores de relleno.
 - Frigate sustituye únicamente variables con prefijo `FRIGATE_`; ese prefijo es el contrato.
 - Verificación antes de publicar, y en cada gate:
@@ -165,7 +160,7 @@ Antes de cualquier subida de versión: leer las release notes del tag destino, h
   gitleaks detect --no-git --redact   # o: git log -p | grep -iE 'password|rtsp://[^ ]*:'
   ```
 - Rotación: cuenta de cámara Tapo y usuarios MQTT se rotan al cerrar el Gate 4 y ante
-  cualquier sospecha; rotar implica `mosquitto_passwd` + `.env` + `docker compose up -d`.
+  cualquier sospecha; rotar implica `mosquitto_passwd` en el broker de la plataforma + `.env` + `docker compose up -d`.
 
 ## Riesgo abierto que entra al Gate 3
 

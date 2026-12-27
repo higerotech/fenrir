@@ -21,7 +21,7 @@ se reordenan de abajo arriba así:
 | L1 Servicios | Contenedores arriba, se ven entre sí, MQTT autentica | Tras `up -d` | Parcial |
 | L2 Aceptación | Cada RF hace lo que el PRD promete | Runbook §7 | No (requiere ojo humano y caminar) |
 | L3 Seguridad | Los abusos A1–A6 fallan como deben | Tras el endurecimiento §8 | Parcial (nmap, ss) |
-| L4 Carga y tiempo | RNF01/RNF02 y la retención, que solo se prueba dejando pasar días | 72 h + día 4 + día 15 | Sí (muestreo) |
+| L4 Carga y tiempo | RNF01/RNF02 y la retención, que solo se prueba dejando pasar días | 72 h + día 6 + día 15 | Sí (muestreo) |
 
 Nada aquí es "real vs. mock": **todo se prueba contra el sistema real**. La única sustitución
 posible es simular el disco lleno, y eso se hace con un archivo de relleno, no con un mock.
@@ -35,10 +35,10 @@ C4Container
     Person(tester, "Jeremi (operador)", "Ejecuta el plan")
     System_Ext(cam, "Tapo C310 x2", "Fuente real, no simulada")
     System_Ext(externo, "Punto de vista externo", "Datos moviles, fuera de la WAN", $tags="external")
+    System_Ext(mosq, "Broker MQTT de la plataforma", "Ya existente, ADR-0008. L1 L2 auth, ACL y eventos")
 
     Container_Boundary(scope, "Frontera bajo prueba (appliance)") {
         Container(frigate, "Frigate 0.17.2", "Docker", "L1 L2 L4 vivo grabacion deteccion metricas", $tags="owasp-a01")
-        Container(mosq, "Mosquitto 2", "Docker", "L1 L2 auth y publicacion de eventos")
         ContainerDb(media, "Media store", "HDD ext4", "L4 crecimiento purga y watermark")
     }
 
@@ -149,14 +149,14 @@ la última columna. Un caso sin evidencia **no cuenta como aprobado**.
 
 | ID | Req | Procedimiento | Criterio de aprobación | Evidencia |
 |---|---|---|---|---|
-| T-01 | RF01 | `ffprobe` a `stream1` y `stream2` de ambas IPs | h264 1920×1080 y 640×360, sin error de auth | |
+| T-01 | RF01 | `ffprobe` a `stream1` y `stream2` de ambas IPs | h264 2304×1296 y 640×360, sin error de auth | |
 | T-02 | RF01 | UI: ambas cámaras muestran imagen | 2/2 con imagen viva, sin reconexiones en el log | |
 | T-03 | RF02 | `find /srv/fenrir/media/recordings -newermt '-10 min'` | Aparecen segmentos nuevos de ambas cámaras | |
 | T-04 | RF03 | Caminar frente a cada cámara | Review item con etiqueta `person` en ambas | |
 | T-05 | RF03 | Pasar un coche por el encuadre que lo permita | Etiqueta `car`, clasificado como alerta y no como detección | |
 | T-06 | RF04 | Cronometrar reloj real contra la imagen en pantalla, en LAN | ≤2 s | |
 | T-07 | RF04 | Repetir T-06 por WireGuard desde datos móviles | ≤2 s y el modo negociado es WebRTC, no MSE | |
-| T-08 | RF05 | `mosquitto_sub -u nodered -t 'frigate/#' -v` mientras se dispara T-04 | Llega `frigate/events` con el objeto, retraso <3 s | |
+| T-08 | RF05 | `mosquitto_sub -u <usuario-lector> -t 'frigate/#' -v` mientras se dispara T-04 | Llega `frigate/events` con el objeto, retraso <3 s | |
 | T-09 | RF05 | Detener el contenedor `fenrir-frigate` con el `sub` abierto | `frigate/available` pasa a `offline` por LWT | |
 | T-10 | RNF02 | `sudo intel_gpu_top` durante la grabación | Video engine >0 %: decodifica la iGPU, no la CPU | |
 | T-11 | RNF01 | 15 min con detección activa. Consultar en Prometheus la CPU **del host** y la de Frigate | CPU sostenida <50 %. Las dos series permiten **atribuir**: si el host sube y Frigate no, el NVR no es la causa | |
@@ -208,10 +208,10 @@ no deben ocurrir nunca:
 |---|---|---|---|---|
 | Grabando | Cierre sin detección | Continuo | T-03 | Sí |
 | Grabando | Solapa una detección | Evento | T-04 | Sí |
-| Continuo | Pasan 3 días | Purgado | T-14 | Sí |
+| Continuo | Pasan 5 días | Purgado | T-14 | Sí |
 | Evento | Pasan 14 días | Purgado | T-15 | Sí |
 | Evento | Jeremi exporta | Exportado | T-16 | Sí |
-| **Evento** | **Pasan 3 días** | **Purgado** | T-15 lo descarta | **No**: un evento no se purga con la retención del continuo |
+| **Evento** | **Pasan 5 días** | **Purgado** | T-15 lo descarta | **No**: un evento no se purga con la retención del continuo |
 | **Exportado** | **Retención** | **Purgado** | Revisar que el export sobreviva al día 15 | **No**: lo exportado sale del ciclo |
 
 Las dos filas en negrita son el verdadero riesgo de RF02: una retención mal entendida borra

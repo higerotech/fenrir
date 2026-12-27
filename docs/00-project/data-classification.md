@@ -17,7 +17,7 @@
 | Snapshots de eventos | Confidencial | — | No | HTTPS-LAN / WireGuard | 14 días |
 | Audio | Restringido | FL §934.03 (dos partes) | — | — | **No se captura (deshabilitado)** |
 | Credenciales RTSP de cámaras | Restringido | — | En `.env` con permisos 600, fuera de git | Solo LAN | Hasta rotación |
-| Credenciales UI Frigate / MQTT | Restringido | — | Hash interno Frigate / passwd Mosquitto | LAN / WireGuard | Hasta rotación |
+| Credenciales UI Frigate / MQTT | Restringido | — | Hash interno Frigate / passwd del broker de la plataforma | LAN / WireGuard | Hasta rotación |
 | Metadatos de eventos (MQTT, SQLite) | Interno | — | No | LAN | Igual que eventos |
 | Logs de servicios | Interno | — | No | — | Rotación journald/docker |
 

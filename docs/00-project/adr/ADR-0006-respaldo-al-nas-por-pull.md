@@ -36,11 +36,12 @@ Qué se copia, y por qué solo eso:
 | Origen | Por qué | Tamaño aprox. |
 |---|---|---|
 | `/srv/fenrir/config/` (incluye `frigate.db`) | Es lo que hace reconstruible el sistema; hoy el runbook lo respalda a mano solo antes de upgrades | MB |
-| Alertas y snapshots (`media/frigate/clips/`) | Es el material con valor probatorio: lo que querrías tener tras un incidente | ~35 GB |
+| Alertas y snapshots (`media/clips/`) | Es el material con valor probatorio: lo que querrías tener tras un incidente | ~35 GB (estimado, sin medir) |
 | Exportados | Ya han sido señalados como relevantes por una persona | Variable |
 
-**El continuo no se copia.** Son 43 GB/día: replicarlo reintroduce por la puerta de atrás el
-mismo I/O de red sostenido que descartamos, solo que diferido. Lo que se pierde si muere el
+**El continuo no se copia.** Son ~14 GB/día (medido el 2026-09-09; la estimación inicial era 43):
+replicarlo reintroduce por la puerta de atrás el mismo I/O de red que descartamos, solo que
+diferido, y duplica en el NAS todo el video Confidencial. Lo que se pierde si muere el
 disco es el metraje de contexto, no los eventos.
 
 ## Alternativas consideradas

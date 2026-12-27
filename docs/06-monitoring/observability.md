@@ -22,8 +22,8 @@ y Alertmanager** (ADR-0008). Así que casi todos los SLIs salen de una sola fuen
 instrumentación propia y sin desplegar nada nuevo: la especificación del job y de las reglas
 está en `deploy/prometheus/`, y se instala en el proyecto que gobierna Prometheus.
 
-Las métricas de host las aporta `node_exporter` (`deploy/prometheus/node-exporter.compose.yml`),
-desplegado para este proyecto porque las dos preguntas que deciden si se sostiene —¿la CPU
+Las métricas de host las aportará `node_exporter` (`deploy/prometheus/node-exporter.compose.yml`),
+especificado pero **nunca instalado**. Hace falta porque las dos preguntas que deciden si se sostiene —¿la CPU
 sostenida degrada el enrutamiento (RNF01, ADR-0002)? ¿queda `MemAvailable` sobre 4 GB
 (RNF03)?— **no se pueden responder desde Frigate**, que solo expone su propio proceso.
 
@@ -71,30 +71,37 @@ daño colateral al router, que es el riesgo real de haber elegido un host compar
 sequenceDiagram
     autonumber
     participant F as Frigate (/api/metrics, MQTT)
-    participant M as Mosquitto
-    participant N as Node-RED (evaluador)
+    participant P as Prometheus (evalua reglas)
+    participant A as Alertmanager
+    participant M as Broker MQTT de la plataforma
+    participant N as Nornas (Node-RED, notifica)
     participant J as Jeremi (on-call)
     participant D as Bitacora de incidentes
 
-    loop cada 60 s
-        N->>F: GET /api/metrics
-        F-->>N: cpu, storage, camera_fps, skipped_fps
+    loop en cada scrape
+        P->>F: GET /api/metrics
+        F-->>P: cpu, storage, camera_fps, skipped_fps
     end
-    F->>M: publish frigate/available (LWT) y frigate/events
-    M->>N: entrega los topics suscritos
 
-    alt umbral superado de forma sostenida
-        N->>N: confirmar en 3 muestras seguidas (anti-ruido)
-        N->>J: notifica con severidad y metrica concreta
+    alt condicion cumplida durante todo el for de la regla
+        P->>A: alerta en firing con severidad
+        A->>N: entrega la alerta
+        N->>J: notifica con el resumen de la alerta
         J->>D: abre entrada de incidente
     else pico aislado
-        N-->>N: descarta, solo registra
+        P-->>P: vuelve de pending a inactiva, sin avisar
     end
+
+    F->>M: publish frigate/available (LWT) y frigate/events
+    M->>N: entrega los topics suscritos
 
     Note over N,J: Sin rotacion de on-call: si Jeremi no esta,<br/>el sistema degrada solo y se revisa despues
 ```
 
-La confirmación en tres muestras no es un detalle: sin ella, un pico de CPU durante un
+Prometheus evalúa y Alertmanager enruta (ADR-0008); Node-RED ya no sondea métricas, solo entrega
+el aviso y consume los eventos MQTT.
+
+El `for:` de cada regla no es un detalle: sin él, un pico de CPU durante un
 `apt upgrade` genera una alerta que enseña a ignorar las alertas.
 
 ## Puntos de recolección
@@ -119,24 +126,37 @@ T6 pasa de "mitigado no publicando el puerto" a "no hay superficie que mitigar".
 
 ## Alertas
 
-| Alerta | Condición | Severidad | Traza | Acción inmediata |
-|---|---|---|---|---|
-| Disco al 85 % | `frigate_storage_used_bytes / total > 0.85` durante 15 min | Media | T1 | Runbook I-2 |
-| Disco al 92 % | Ídem >0.92 durante 5 min | **Crítica** | T1 | Runbook I-2 |
-| Cámara caída | `camera_fps` = 0 durante 5 min, o `frigate/available` = offline | Alta | RF01 | Runbook I-1 |
-| Detector saturado | `skipped_fps` > 0 en 3 muestras | Media | T2 | Runbook I-3 |
-| CPU sostenida | >50 % durante 15 min | Media | RNF01, ADR-0002 | Runbook I-3 |
-| Memoria del host baja | `MemAvailable` <1,5 GB en 3 muestras | Alta | RNF03, T7 | Runbook I-6 |
-| Frigate cerca de su límite | `frigate_mem_usage_percent` >80 % en 3 muestras, o crecimiento monótono en 24 h | Media | RNF03, T7 | Runbook I-6 |
-| Contenedor reiniciando | Uptime se reinicia más de 3 veces en 1 h. **Con `mem_limit`, un reinicio repetido suele ser OOM del contenedor**: confirmar con `docker inspect fenrir-frigate --format '{{.State.OOMKilled}}'` | Alta | A10, T7 | Runbook I-4 |
-| Memoria del host baja / crítica | `MemAvailable` <4 GB (15 min) / <1,5 GB (5 min) | Media / **Crítica** | RNF03, T7 | Runbook I-6 |
-| Swap en uso | >256 MB durante 15 min | Media | RNF03 | Runbook I-6 |
-| CPU del host sostenida | >50 % durante 15 min | Media | RNF01, ADR-0002 | Runbook I-3 |
-| Raíz del host | <15 % libre (15 min) / <8 % libre (5 min) | Media / **Crítica** | T1 | Runbook I-2 |
-| Respaldo obsoleto | Sin rsync completado en 36 h. **Sin fuente de métrica todavía** | Media | ADR-0006 | Runbook I-7 |
-| Enrutamiento degradado | Pérdida o latencia anómala hacia la WAN | **Crítica** | ADR-0002 | Runbook I-5 |
+**Del NVR**, las 7 de `deploy/prometheus/fenrir-rules.yml`:
 
-Las reglas viven en `deploy/prometheus/frigate-rules.yml` y se enrutan por el Alertmanager
+| Alerta | Condición | Severidad | Traza | Runbook |
+|---|---|---|---|---|
+| `FenrirCaido` | `up{job="fenrir"}` = 0 durante 2 min. **Con `mem_limit`, un reinicio repetido suele ser OOM del contenedor**: confirmar con `docker inspect fenrir-frigate --format '{{.State.OOMKilled}}'` | **Crítica** | A10, T7 | I-4 |
+| `CamaraCaida` | `frigate_camera_fps` = 0 durante 5 min | **Crítica** | RF01 | I-1 |
+| `DiscoNvrAlto` | Ocupación de `/media/frigate` >85 % durante 15 min | Media | T1 | I-2 |
+| `DiscoNvrCritico` | Ídem >92 % durante 5 min | **Crítica** | T1 | I-2 |
+| `DetectorSaturado` | Media de 10 min de `frigate_skipped_fps` >0,5 durante 10 min | Media | T2 | I-3 |
+| `CpuNvrAlta` | CPU de la máquina, vista por Frigate, >70 % durante 15 min | Media | RNF01 | I-3 |
+| `FenrirMemoriaAlta` | `frigate_mem_usage_percent` >80 % durante 15 min | Media | RNF03, T7 | I-6 |
+
+**Del host**, las 7 de `deploy/prometheus/host-rules.yml`, que necesitan `node_exporter`:
+
+| Alerta | Condición | Severidad | Traza | Runbook |
+|---|---|---|---|---|
+| `HostMemoriaBaja` | `MemAvailable` <4 GB durante 15 min | Media | RNF03, T7 | I-6 |
+| `HostMemoriaCritica` | `MemAvailable` <1,5 GB durante 5 min | **Crítica** | RNF03, T7 | I-6 |
+| `HostSwapEnUso` | Swap >256 MB durante 15 min | Media | RNF03 | I-6 |
+| `HostCpuSostenida` | CPU >50 % durante 15 min | Media | RNF01, ADR-0002 | I-3 |
+| `HostCargaAlta` | Carga a 15 min >1,5 por hilo durante 15 min | Media | RNF01 | I-3 |
+| `RaizHostAlta` | Raíz con <15 % libre durante 15 min | Media | T1 | I-2 |
+| `RaizHostCritica` | Raíz con <8 % libre durante 5 min | **Crítica** | T1 | I-2 |
+
+**Sin regla en este repositorio**, aunque tienen runbook:
+
+- **Respaldo obsoleto** (>36 h sin completar, I-7): sin fuente de métrica todavía (ADR-0006).
+- **Enrutamiento degradado** (I-5): lo vigila la plataforma con sus sondas contra las WAN.
+- **`frigate/available` = offline** (I-1): llega por MQTT, no por Prometheus.
+
+Las reglas se enrutan por el Alertmanager
 que ya existe, que ya sabe entregar a una persona. El Gate 5 deja de depender de construir
 un notificador. Sigue en pie el criterio: una alerta que solo escribe en un log **no cumple
 el Gate 5** — si nadie la ve, no es una alerta.
@@ -151,7 +171,7 @@ watermark deja de ser una segunda barrera y pasa a ser la primera.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Detectado: umbral confirmado en 3 muestras
+    [*] --> Detectado: la regla cumple su for y dispara
     Detectado --> Triado: Jeremi mira la metrica y el log
     Triado --> Descartado: pico o falso positivo
     Triado --> Mitigando: afecta a grabacion, vivo o enrutamiento
@@ -173,12 +193,12 @@ alertas se vuelvan ruido y se dejen de mirar.
 ## Runbooks de incidente
 
 **I-1 · Cámara caída.** Ping a la IP de la cámara. Si responde: `docker compose restart
-frigate` y revisar el log en busca de errores de RTSP. Si no responde: comprobar la reserva
+fenrir` y revisar el log en busca de errores de RTSP. Si no responde: comprobar la reserva
 DHCP en dnsmasq (¿cambió la IP?) y la alimentación. Causa frecuente: la cámara perdió el
 Wi-Fi o la app Tapo aplicó una actualización de firmware que reseteó la cuenta local.
 
 **I-2 · Disco casi lleno.** Confirmar con `df -h /srv/fenrir`. Verificar que la purga está
-funcionando: `find /srv/fenrir/media/recordings -mtime +3 | head`. Si aparecen
+funcionando: `find /srv/fenrir/media/recordings -mtime +5 | head`. Si aparecen
 archivos más viejos que la retención, la purga está fallando (revisar el log de Frigate). Si
 la purga funciona y aun así se llena, el dimensionado quedó corto: bajar la retención
 continua o mover el media store a un disco mayor. **No borrar a mano** salvo emergencia: la
@@ -193,7 +213,7 @@ objetos rastreados (quitar `cat`/`dog`, que sirven de poco y cuestan igual); (4)
 basta, reabrir ADR-0002 hacia un mini-PC dedicado. Registrar qué palanca se usó: es la
 evidencia con la que se decide el ciclo 2.
 
-**I-4 · Contenedor en crash-loop.** `docker compose logs --tail 200 frigate`. Si es un error
+**I-4 · Contenedor en crash-loop.** `docker compose logs --tail 200 fenrir`. Si es un error
 de validación de config, restaurar el backup de `/srv/fenrir/config` y aplicar el flujo del
 §9 del runbook. Si empezó tras una subida de versión, hacer rollback al tag anterior — para
 eso está pineado.
@@ -204,8 +224,8 @@ cuenta dentro del límite, así que `docker exec fenrir-frigate df -h /tmp/cache
 clave. **Si el tmpfs está lleno, el problema real es el disco, no la memoria**: la caché no
 puede drenar al HDD y crece hacia su techo (acoplamiento T1→T7); ir al runbook I-2 y volver.
 Si el tmpfs está vacío y el RSS sube solo, es una fuga: reiniciar el contenedor recupera el
-servicio y anotar el episodio, porque sin historial de métricas (ADR-0005) una fuga lenta
-solo se ve por acumulación de episodios. Si quien consume es el host y no el NVR, el NVR es
+servicio y anotar el episodio; la tendencia se ve en el historial de `frigate_mem_usage_percent`
+en Prometheus. Si quien consume es el host y no el NVR, el NVR es
 la víctima y no la causa. Lo que **no** hay que hacer es subir el `mem_limit` para que deje
 de avisar: ese límite es lo que impide que el OOM killer se lleve a `dnsmasq` por delante.
 
@@ -228,7 +248,7 @@ timeline
     title Del despliegue al siguiente ciclo
     section Puesta en marcha
         Dia 0 : Cutover y primer arranque : Baseline de CPU y disco
-        Dia 3 : Primera purga del continuo : Confirma RF02
+        Dia 6 : Primera purga del continuo : Confirma RF02
     section Estabilizacion
         Dia 15 : Primera purga de alertas : Confirma la retencion completa
         Semana 4 : Umbrales ajustados con datos reales : Se cierra el Gate 5

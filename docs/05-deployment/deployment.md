@@ -51,9 +51,9 @@ C4Deployment
 ## Paso 0 — Prerrequisitos y decisiones (HITL antes de ejecutar)
 - [ ] IPs definitivas de las cámaras, fijadas por reserva DHCP. Van al `.env` como
       `FRIGATE_CAM1_IP` / `FRIGATE_CAM2_IP`: **no se escriben en el repo** (§Anonimización).
-- [x] Capacidad medida 2026-09-08: **422 GB libres**. Con 5 días de continuo (~216 GB) más
-      alertas, la ocupación queda en el 66 % del watermark del 90 %. ADR-0004 v1.1.
-- [ ] Contraseñas listas: cuenta de cámara Tapo (una por cámara), usuario MQTT de Frigate y de Node-RED.
+- [x] Capacidad medida 2026-09-08: **422 GB libres**. Con 5 días de continuo (~70 GB) más
+      alertas (~35 GB estimados), la ocupación queda en el 28 % del watermark del 90 %. ADR-0004 v1.2.
+- [ ] Contraseñas listas: cuenta de cámara Tapo (una por cámara), usuario MQTT `frigate`.
 - [ ] Confirmar que el micrófono de las cámaras quedará deshabilitado (FL §934.03).
 - [ ] IP LAN del appliance (`FRIGATE_LAN_IP`): es el bind de los puertos publicados **y**
       el candidate de WebRTC. Debe ser la IP que ven tanto la LAN como los peers WireGuard.
@@ -133,7 +133,7 @@ contenedor (Frigate trae sus drivers), pero confirma que `/dev/dri/renderD128` e
 ## Paso 4 — Desplegar los archivos del proyecto
 ```bash
 sudo mkdir -p /opt/fenrir && cd /opt/fenrir
-# copiar deploy/docker-compose.yml, deploy/.env.example → .env, deploy/mosquitto/, deploy/frigate/
+# copiar deploy/docker-compose.yml, deploy/.env.example → .env, deploy/frigate/
 cp deploy/.env.example .env && chmod 600 .env && nano .env   # rellenar credenciales reales
 cp deploy/frigate/config.yml /srv/fenrir/config/config.yml
 ```
@@ -198,7 +198,7 @@ log (certificado autofirmado: aceptar). Cambiar la contraseña desde Settings �
 - UI: ambas cámaras con imagen en vivo; latencia observada ≤2 s.
 - Grabación: aparecen segmentos en `/srv/fenrir/media/recordings/`.
 - Detección: caminar frente a una cámara → evento en la pestaña Review.
-- MQTT: `docker exec -it mosquitto mosquitto_sub -u nodered -P 'CLAVE' -t 'frigate/#' -v`
+- MQTT: `docker exec -it <contenedor-mosquitto> mosquitto_sub -u <usuario-lector> -P 'CLAVE' -t 'frigate/#' -v`
   → debe fluir `frigate/available` y eventos.
 - Carga (criterio T2, medir 15 min con detección activa):
   ```bash
@@ -272,7 +272,7 @@ sudo setfacl -R -m u:nvrbackup:rX /srv/fenrir/config /srv/fenrir/media/clips
 ```
 
 En el NAS, tarea programada diaria que tire de `config/`, `clips/` y los exportados. **No
-del continuo**: son 43 GB/día y replicarlo reintroduce el I/O de red que ADR-0006 descarta.
+del continuo**: son ~14 GB/día y replicarlo reintroduce el I/O de red que ADR-0006 descarta.
 
 Verificar de verdad, no suponer (T-19): restaurar un archivo cualquiera desde el NAS y
 reproducirlo. Un respaldo que nunca se ha restaurado no es un respaldo.
