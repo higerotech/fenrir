@@ -112,13 +112,13 @@ erDiagram
 | Ingesta principal | `rtsp://<user>:<pass>@<ip-cam>:554/stream1` | RTSP | Cuenta local de cámara | Frigate (rol record vía go2rtc) |
 | Ingesta detección | `rtsp://<user>:<pass>@<ip-cam>:554/stream2` | RTSP | Cuenta local de cámara | Frigate (rol detect) |
 | UI + API | `https://<ip-lan>:8971/` | HTTPS | Login Frigate (admin generado al primer arranque) | Jeremi / hogar |
-| Restream | `rtsp://<ip-lan>:8554/<camara>` | RTSP | go2rtc | Consumidores LAN (VLC) |
 | Vivo baja latencia | `:8555` TCP/UDP | WebRTC | Sesión UI | Navegador/móvil (requiere `go2rtc.webrtc.candidates`; sin ellos degrada a MSE y RF04 no se cumple) |
 | Eventos | topic `frigate/events` | MQTT sobre TLS (8883) | Usuario `frigate` del broker, solo escritura (ADR-0010) | Node-RED |
 | Disponibilidad | topic `frigate/available` | MQTT | ídem | Node-RED (watchdog) |
 | Métricas | `fenrir.prom`, servido por Thor | HTTP | Solo admite la IP del appliance | Prometheus |
 
-Puerto 5000 (API interna sin auth): **no publicado** fuera del contenedor. Lo lee
+Puerto 8554 (restream RTSP sin contraseña): **no publicado**; Frigate lo usa en `127.0.0.1`, dentro del
+contenedor. Puerto 5000 (API interna sin auth): **no publicado** fuera del contenedor. Lo lee
 un recolector desde dentro del contenedor, que escribe `fenrir.prom` (ADR-0010).
 
 ## Patrones de seguridad seleccionados (por amenaza DREAD priorizada)

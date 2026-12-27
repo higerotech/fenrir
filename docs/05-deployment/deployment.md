@@ -1,34 +1,38 @@
 # Despliegue — NVR Doméstico Frigate (runbook paso a paso)
 
-* **Estado:** ready — Gates 0 y 1 aprobados 2026-08-30; **ejecutable**. Pasa a `approved`
-  al cerrar el Gate 4 con las desviaciones reales anotadas.
-* **Aviso (2026-09-11):** el despliegue que siguió este runbook se desmontó. No ejecutarlo tal
-  cual: describe el appliance anterior y hay que adaptarlo al host nuevo.
+* **Estado:** draft — reescrito para `nidavellir` el 2026-12-27 (HIG-339), **sin ejecutar todavía**. Pasa a
+  `approved` al cerrar el Gate 4 con las desviaciones reales anotadas. El runbook del appliance está en el
+  historial de git.
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 05-deployment
-* **Versión:** 0.1.0
+* **Versión:** 0.2.0
 * **Gate:** 4
-* **Entorno objetivo:** Appliance i3-3240, Ubuntu Server 24.04 LTS (host router)
+* **Entorno objetivo:** `nidavellir`, Ryzen 3 2200G, Ubuntu Server 26.04 LTS (no enruta). El broker y Prometheus
+  están en el appliance de red
 * **Estrategia de release:** Despliegue manual deliberado, imagen pineada, rollback por tag
 
 ## Vista C4 — Deployment
 
 ```mermaid
 C4Deployment
-    title Despliegue — Fenrir en el appliance compartido
+    title Despliegue — Fenrir en nidavellir
 
     Deployment_Node(lan, "LAN domestica", "Trust boundary nftables") {
         Deployment_Node(cams, "Segmento camaras", "Reservas DHCP dnsmasq, egress deny") {
             Container(cam1, "Tapo C310 num 1", "RTSP/ONVIF", "stream1 2304x1296 + stream2 640x360")
             Container(cam2, "Tapo C310 num 2", "RTSP/ONVIF", "stream1 2304x1296 + stream2 640x360")
         }
-        Deployment_Node(appliance, "Appliance i3-3240", "Ubuntu 24.04, tambien router") {
+        Deployment_Node(appliance, "Appliance de red", "Router de la casa, otro proyecto") {
+            Container(mosq, "yggdrasil-mosquitto", "eclipse-mosquitto:2", "Broker de la plataforma, 8883 con TLS")
+            Container(prom, "yggdrasil-prometheus", "Prometheus", "Metricas y alertas")
+        }
+        Deployment_Node(nida, "nidavellir, Ryzen 3 2200G", "Ubuntu 26.04, no enruta") {
             Deployment_Node(docker, "Docker Engine", "compose project fenrir") {
-                Container(fenrir, "fenrir-frigate", "ghcr 0.17.2, VAAPI i965", "Puertos 8971/8554/8555")
-                Container(mosq, "yggdrasil-mosquitto", "eclipse-mosquitto:2", "Broker YA existente, otro proyecto (ADR-0008)")
+                Container(fenrir, "fenrir-frigate", "ghcr 0.17.2, VAAPI radeonsi", "Puertos 8971/8555")
             }
-            Deployment_Node(disco, "HDD SATA", "ext4") {
+            Container(thor, "Thor", "systemd, 9471 solo al appliance", "Sirve fenrir.prom")
+            Deployment_Node(disco, "Disco dedicado de 1 TB", "ext4 en /srv/fenrir") {
                 ContainerDb(media, "/srv/fenrir/media", "Segmentos y clips", "Retencion 5/14 dias")
                 ContainerDb(cfg, "/srv/fenrir/config", "config.yml + frigate.db", "Backup antes de upgrades")
             }
@@ -41,137 +45,114 @@ C4Deployment
     Rel(cam1, fenrir, "RTSP a", "554/tcp")
     Rel(cam2, fenrir, "RTSP a", "554/tcp")
     Rel(fenrir, media, "Graba en", "ext4")
-    Rel(fenrir, mosq, "Publica eventos", "1883/tcp")
+    Rel(fenrir, mosq, "Publica eventos", "MQTT sobre TLS, 8883/tcp")
+    Rel(prom, thor, "Lee metricas de", "HTTP 9471")
     Rel(cliente, fenrir, "Accede via tunel", "WireGuard UDP")
     UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
 ```
 
 ---
 
-## Paso 0 — Prerrequisitos y decisiones (HITL antes de ejecutar)
-- [ ] IPs definitivas de las cámaras, fijadas por reserva DHCP. Van al `.env` como
-      `FRIGATE_CAM1_IP` / `FRIGATE_CAM2_IP`: **no se escriben en el repo** (§Anonimización).
-- [x] Capacidad medida 2026-09-08: **422 GB libres**. Con 5 días de continuo (~70 GB) más
-      alertas (~35 GB estimados), la ocupación queda en el 28 % del watermark del 90 %. ADR-0004 v1.2.
-- [ ] Contraseñas listas: cuenta de cámara Tapo (una por cámara), usuario MQTT `frigate`.
-- [ ] Confirmar que el micrófono de las cámaras quedará deshabilitado (FL §934.03).
-- [ ] IP LAN del appliance (`FRIGATE_LAN_IP`): es el bind de los puertos publicados **y**
-      el candidate de WebRTC. Debe ser la IP que ven tanto la LAN como los peers WireGuard.
+## Paso 0 — Prerrequisitos (HITL antes de ejecutar)
+- [ ] Disco dedicado de 1 TB instalado y montado en `/srv/fenrir` (HIG-342).
+- [ ] Cámaras con IP reservada, cuenta propia y micrófono apagado (Paso 1, HIG-341).
+- [ ] Credenciales de las cámaras rotadas y su salida a internet cortada (HIG-351).
+- [ ] Usuario `frigate` en el broker (HIG-344) y puerto 8883 con TLS (HIG-365).
+- [ ] IP LAN de `nidavellir` fija: es `FRIGATE_LAN_IP`, el bind de los puertos **y** el candidate de WebRTC.
+
+Las IPs, MACs y contraseñas van al `.env`: **no se escriben en el repo**.
 
 ## Paso 1 — Configurar las cámaras Tapo C310 (ONVIF/RTSP local)
 1. En la app Tapo, por cada cámara: **Configuración → Avanzado → Cuenta de cámara** →
    crear usuario/contraseña locales (esto habilita RTSP y ONVIF; no usar la cuenta TP-Link).
 2. Desactivar el micrófono: **Configuración → Detección y alertas / Cámara → Micrófono → Off**.
 3. Firmware al día desde la app (último parche antes de aislarlas de internet).
-4. Direccionamiento fijo. **Dos casos según dónde estén las cámaras:**
-
-   *Destino (cámaras en la LAN del appliance)* — reserva DHCP en `dnsmasq`:
+4. Reserva DHCP para cada cámara en el `dnsmasq` del appliance, y reconectar las cámaras:
    ```
    dhcp-host=<MAC-CAM-1>,<IP-CAM-1>,cam-01
    dhcp-host=<MAC-CAM-2>,<IP-CAM-2>,cam-02
    ```
-   Reiniciar dnsmasq y reconectar las cámaras.
-
-   *Estado actual (ADR-0007, cámaras en el Wi-Fi del lado WAN)* — el appliance no las
-   direcciona. Poner **IP fija en la propia cámara** desde la app Tapo: no depende de la
-   configuración de un router ajeno, que es lo que interesa en un montaje transitorio.
-
-5. *Solo en el estado actual:* **comprobar** —no fijar— la ruta hacia las cámaras.
+5. Verificación desde `nidavellir`, con el `.env` del Paso 4 ya relleno. Se prueba dentro de la imagen de
+   Frigate, que trae `ffprobe`. Repetir con `CAM2`:
    ```bash
-   ip route get <ip-cam-1>    # debe salir por la interfaz esperada
-   ip route show | grep <red-camaras>
-   ```
-   Si aparece como `proto kernel scope link`, es una **ruta conectada**: la interfaz tiene
-   dirección en esa misma red y ninguna regla adicional hace falta, porque una ruta
-   conectada siempre gana sobre la ruta por defecto y el balanceo dual-WAN no la toca.
-   Solo si la red de las cámaras estuviera a un salto de distancia habría que fijar una
-   regla de política.
-6. Verificación desde el appliance:
-   ```bash
-   source .env   # trae FRIGATE_CAM1_IP y las credenciales, sin teclearlas
-   ffprobe -rtsp_transport tcp \
-     "rtsp://$FRIGATE_RTSP_USER:$FRIGATE_RTSP_PASSWORD@$FRIGATE_CAM1_IP:554/stream1"
-   ffprobe -rtsp_transport tcp \
-     "rtsp://$FRIGATE_RTSP_USER:$FRIGATE_RTSP_PASSWORD@$FRIGATE_CAM1_IP:554/stream2"
+   cd /srv/apps/fenrir
+   for s in stream1 stream2; do
+     docker run --rm --env-file .env -e S=$s --entrypoint sh ghcr.io/blakeblackshear/frigate:0.17.2 -c \
+       '/usr/lib/ffmpeg/7.0/bin/ffprobe -v error -rtsp_transport tcp \
+        -show_entries stream=codec_type,codec_name,width,height -of csv \
+        "rtsp://$FRIGATE_CAM1_USER:$FRIGATE_CAM1_PASSWORD@$FRIGATE_CAM1_IP:554/$S" 2>&1 | sed "s#//.*@#//***@#"'
+   done
    ```
    Debe reportar h264, **2304x1296** (stream1) y 640x360 (stream2). El 1920x1080 que
    suponia el diseno no es lo que dan estas C310: medido el 2026-09-09 sobre un
    segmento ya grabado.
 
-## Paso 2 — Instalar Docker Engine + Compose
+## Paso 2 — Comprobar el host
+Docker y Compose ya están en `nidavellir`, que los comparte con otros servicios: no se reinstalan ni se
+reinicia el demonio.
 ```bash
-sudo apt-get update && sudo apt-get install -y ca-certificates curl
-sudo install -m 0755 -d /etc/apt/keyrings
-sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] \
-  https://download.docker.com/linux/ubuntu noble stable" | \
-  sudo tee /etc/apt/sources.list.d/docker.list
-sudo apt-get update && sudo apt-get install -y docker-ce docker-ce-cli containerd.io \
-  docker-buildx-plugin docker-compose-plugin
-sudo usermod -aG docker jeremi   # re-login para aplicar
+docker version --format '{{.Server.Version}}' && docker compose version --short
+sudo ss -lntuH | grep -E ':(8971|8555)[[:space:]]' || echo "puertos libres"
 ```
-Nota router: Docker crea sus propias cadenas de iptables/nftables (`DOCKER-USER`). Tras
-instalar, verificar que las reglas WAN del router siguen activas (`sudo nft list ruleset`)
-antes de continuar. Los puertos publicados por Docker se controlan además desde la cadena
-`DOCKER-USER` — la regla de cierre WAN va en el Paso 8.
 
-## Paso 3 — Preparar almacenamiento y verificación VAAPI
-
-> **No hay volumen dedicado y no se puede tallar uno** (verificado 2026-09-09: el grupo de
-> volúmenes no tiene espacio sin asignar). `/srv/fenrir` vive en la raíz, compartida con el
-> resto de servicios del host. Consecuencia práctica: la alerta de disco baja al 85 % y pasa
-> a ser el control principal de T1, no el secundario.
+## Paso 3 — Disco dedicado y decodificación por hardware
+**El disco se monta en `/srv/fenrir`, y las carpetas se crean después de montarlo.** Si se crearan antes,
+quedarían en la raíz del sistema: con el disco desmontado Docker las encontraría y Fenrir grabaría ahí hasta
+llenarla. Marcar el punto de montaje como inmutable, con el disco **sin** montar, impide que alguien las cree.
 ```bash
-sudo mkdir -p /srv/fenrir/{config,media}
-sudo apt-get install -y vainfo intel-gpu-tools
-LIBVA_DRIVER_NAME=i965 vainfo   # debe listar perfiles H264 (VAEntrypointVLD)
-getent group render | cut -d: -f3   # -> este GID va a RENDER_GID en el .env
+sudo mkdir -p /srv/fenrir
+mountpoint -q /srv/fenrir && echo "YA MONTADO: no seguir con chattr" || sudo chattr +i /srv/fenrir
+# /etc/fstab, con el UUID de `blkid`. nofail: sin el disco, el host arranca igual.
+#   UUID=<uuid>  /srv/fenrir  ext4  defaults,noatime,nofail  0  2
+sudo systemctl daemon-reload && sudo mount /srv/fenrir
+mountpoint /srv/fenrir && sudo mkdir -p /srv/fenrir/config /srv/fenrir/media
+getent group render | cut -d: -f3   # -> RENDER_GID en el .env
 ```
-Si `vainfo` no lista H264, instalar `i965-va-driver` en el host es irrelevante para el
-contenedor (Frigate trae sus drivers), pero confirma que `/dev/dri/renderD128` existe.
+Comprobar que la iGPU decodifica H.264 con el driver que trae la imagen, sin instalar nada en el host:
+```bash
+docker run --rm --device /dev/dri/renderD128 --group-add "$(getent group render | cut -d: -f3)" \
+  -e LIBVA_DRIVER_NAME=radeonsi --entrypoint vainfo ghcr.io/blakeblackshear/frigate:0.17.2 | grep H264
+```
+Debe listar perfiles H264 con `VAEntrypointVLD`. Si no lista ninguno, parar: RNF02 no se cumple y la CPU
+tendría que decodificar.
 
 ## Paso 4 — Desplegar los archivos del proyecto
 ```bash
-sudo mkdir -p /opt/fenrir && cd /opt/fenrir
-# copiar deploy/docker-compose.yml, deploy/.env.example → .env, deploy/frigate/
-cp deploy/.env.example .env && chmod 600 .env && nano .env   # rellenar credenciales reales
-cp deploy/frigate/config.yml /srv/fenrir/config/config.yml
+sudo install -d -o "$USER" /srv/apps/fenrir && cd /srv/apps/fenrir
+# copiar aquí docker-compose.yml, .env.example y frigate/config.yml, de deploy/, y plataforma-ca.crt
+cp .env.example .env && chmod 600 .env && nano .env   # rellenar los valores reales
+sudo cp config.yml plataforma-ca.crt /srv/fenrir/config/
 ```
-`config.yml` no lleva ninguna IP ni credencial: todo entra por variables `FRIGATE_*` desde
-el `.env`. Lo único editable en el YAML son los nombres de cámara (`cam_01`, `cam_02`) y las
-zonas. **Fijar los nombres antes del primer arranque**: renombrar una cámara después deja
-huérfano su directorio de grabaciones, porque Frigate almacena la media por nombre.
-`FRIGATE_LAN_IP` del `.env` alimenta dos cosas a la vez: el bind de los puertos en el
-compose (T5) y `go2rtc.webrtc.candidates` en el config (RF04). Validar antes de arrancar:
+- `config.yml` es `deploy/frigate/config.yml` y no lleva IPs ni credenciales: entran por variables `FRIGATE_*`.
+- `plataforma-ca.crt` es el certificado público de la autoridad de la plataforma (HIG-365). **Tiene que estar
+  antes de arrancar**: sin él Frigate falla con `FileNotFoundError`, aunque `docker ps` muestre el contenedor en marcha.
+- **Fijar los nombres de cámara antes del primer arranque**: renombrar una después deja huérfano su directorio
+  de grabaciones.
+
+Validar antes de arrancar:
 ```bash
-docker compose config >/dev/null && echo compose-ok
+docker compose config -q && echo compose-ok
+docker compose run --rm --no-deps --entrypoint "" fenrir python3 -m frigate --validate-config 2>&1 |
+  grep "Your config file is valid" || echo "CONFIG NO VALIDA: no arrancar"
 ```
+Hay que leer el texto: `--validate-config` termina con código 0 aunque la configuración sea inválida.
 
-## Paso 5 — Usuario en el broker existente (ADR-0008)
+## Paso 5 — Usuario en el broker de la plataforma (ADR-0010)
+El NVR no trae broker propio. El usuario `frigate`, su permiso de solo escritura y el puerto 8883 con TLS son
+de `higerotech/yggdrasil` y salen con una release suya (HIG-344 y HIG-365): **no se editan a mano en el
+contenedor**, porque el broker regenera usuarios y ACL en cada arranque. Aquí solo se pone la contraseña en
+`FRIGATE_MQTT_PASSWORD`.
 
-El NVR **no despliega broker propio**: usa el que ya corre en el host, que tiene
-`allow_anonymous false`, `password_file` y `acl_file`. Hay que darle de alta un usuario y
-sus ACLs, sin tocar los que ya existen.
-
+Comprobar desde `nidavellir` que el certificado es válido para esa dirección:
 ```bash
-# Crear el usuario. OJO: -c BORRA el fichero y con el todos los usuarios actuales.
-docker exec -it <contenedor-mosquitto>   mosquitto_passwd -b /mosquitto/data/passwd frigate 'CLAVE_FRIGATE'
-
-# ACL: anadir al final del acl_file, sin borrar lo anterior
-#   user frigate
-#   topic write frigate/#
-#   topic read  frigate/#
-docker exec -it <contenedor-mosquitto> sh -c 'cat >> /mosquitto/data/acl'
-
-docker restart <contenedor-mosquitto>   # recarga passwd y acl
+B=$(sed -n 's/^FRIGATE_MQTT_HOST=//p' .env)
+openssl s_client -connect "$B:8883" -CAfile /srv/fenrir/config/plataforma-ca.crt \
+  -verify_ip "$B" -verify_return_error </dev/null 2>/dev/null | grep 'Verify return code'   # 0 (ok)
 ```
-
-> **`mosquitto_passwd -c` borra el fichero entero.** En un broker compartido con otros
-> clientes ya dados de alta, usarlo por inercia deja sin acceso a todo lo demas.
 
 ## Paso 6 — Arranque
 ```bash
-cd /opt/fenrir && docker compose up -d
+cd /srv/apps/fenrir && docker compose up -d
 docker compose logs -f fenrir   # buscar la línea con la contraseña admin generada
 ```
 Primer login: `https://IP-LAN:8971` con el usuario `admin` y la contraseña impresa en el
@@ -198,15 +179,14 @@ log (certificado autofirmado: aceptar). Cambiar la contraseña desde Settings �
 - UI: ambas cámaras con imagen en vivo; latencia observada ≤2 s.
 - Grabación: aparecen segmentos en `/srv/fenrir/media/recordings/`.
 - Detección: caminar frente a una cámara → evento en la pestaña Review.
-- MQTT: `docker exec -it <contenedor-mosquitto> mosquitto_sub -u <usuario-lector> -P 'CLAVE' -t 'frigate/#' -v`
-  → debe fluir `frigate/available` y eventos.
+- MQTT: en el editor de Nornas, un nodo de depuración sobre `frigate/#` recibe `frigate/available` y eventos, y
+  ningún tópico `snapshot`.
 - Carga (criterio T2, medir 15 min con detección activa):
   ```bash
-  htop                       # frigate.detector + ffmpeg
-  sudo intel_gpu_top         # confirma decodificación en la iGPU (Video engine > 0%)
+  docker stats --no-stream fenrir-frigate       # 100 % = 1 núcleo
+  cat /sys/class/drm/card1/device/gpu_busy_percent   # uso total de la iGPU
   ```
-  Presupuesto: <50 % CPU sostenida. Si se excede: bajar `detect.fps` a 4, o limitar el
-  contenedor (`cpuset: "0,1"`) — decisión HITL de Gate 1.
+  El límite es RNF01, en el PRD. Si se excede, las palancas de ADR-0009, en su orden.
 - Audio (SR06 / FL §934.03): tomar un segmento recién grabado y comprobar que **no**
   tiene pista de audio. **Dos trampas, las dos comprobadas el 2026-09-09**: `ffprobe` no
   está en el `PATH` del contenedor, y la media del host cuelga de `/srv/fenrir/media/`
@@ -228,34 +208,32 @@ log (certificado autofirmado: aceptar). Cambiar la contraseña desde Settings �
   Medido el 2026-09-09 con las dos cámaras en continuo: **~14 GB/día**
   (4,2 GB en 7 h 09 min), un tercio de lo que estimaba ADR-0004.
 - Logs: `docker inspect fenrir-frigate --format '{{.HostConfig.LogConfig}}'` debe mostrar
-  `max-size:10m` (T1: json-file sin rotación llena el disco del router).
+  `max-size:10m` (T1: json-file sin rotación llena el disco del sistema).
 
-## Paso 8 — Endurecimiento de red (traza T4/T5)
-**Por qué el bind importa más que la regla.** Docker publica puertos con DNAT en
-`PREROUTING`; el paquete termina en la ruta *forward*, no en `input`. Un `policy drop`
-en la cadena `input` del router **no** protege un puerto publicado en `0.0.0.0`. Por eso
-el compose bindea a `${FRIGATE_LAN_IP}` (control primario) y las reglas de abajo son la
-segunda barrera. Verificar el bind real antes de nada:
+## Paso 8 — Endurecimiento de red (traza T4/T5/T6)
+**Por qué el bind importa más que la regla.** Docker publica puertos con DNAT en `PREROUTING`; el paquete
+termina en la ruta *forward*, no en `input`. Un `policy drop` en `input` **no** protege un puerto publicado en
+`0.0.0.0`. Por eso el compose bindea a `${FRIGATE_LAN_IP}`:
 ```bash
-sudo ss -lntup | grep -E '8971|8554|8555|1883'   # ninguna línea debe decir 0.0.0.0 o *
+sudo ss -lntup | grep -E ':(8971|8555|8554|5000)[[:space:]]'
+# solo 8971 y 8555, con la IP LAN; ninguna línea con 0.0.0.0 o *, ni con 8554 o 5000
 ```
 
-Pendiente de las MACs/IPs definitivas (mismo insumo que espera la config nftables del
-router). Intención de reglas, a integrar en el ruleset del proyecto de red:
-1. `DOCKER-USER` / input WAN: drop de 8971, 8554, 8555 y 1883 desde interfaces WAN.
-2. Egress cámaras: drop de las IPs de ambas cámaras → WAN (opcional permitir NTP 123/udp);
-   permitir solo cámara ↔ appliance en 554/2020.
-3. Verificación externa: desde fuera (datos móviles), `nmap -Pn IP-WAN -p 8971,8554,8555,1883`
-   → todo filtrado.
+1. **Desde la LAN** (S-14), con otro equipo: `nmap -Pn <ip-nidavellir> -p 5000,8554,8971` → solo el 8971 abierto.
+   El 5000 y el 8554 no piden contraseña.
+2. **Salida de las cámaras** (S-05, HIG-351): en el appliance, las IPs de las cámaras no salen a internet
+   (opcional NTP 123/udp).
+3. **Desde fuera** (S-04), con datos móviles: `nmap -Pn <IP-WAN> -p 8971,8554,8555,1883,8883` → todo filtrado, por
+   cada WAN. `nidavellir` no tiene interfaz WAN y el appliance no le redirige puertos.
 
 ## Paso 8bis — Respaldo al NAS (ADR-0006)
 
-El appliance **no monta nada**: la tarea la inicia el NAS. Los dos scripts y sus dos crons
-están en `deploy/backup/` con su propio README; aquí solo el acceso desde el appliance.
+`nidavellir` **no monta nada para el respaldo**: la tarea la inicia el NAS. Los dos scripts y sus dos crons
+están en `deploy/backup/` con su propio README; aquí solo el acceso.
 
 **La base de datos se respalda aparte y por una razón**: `rsync` sobre una SQLite viva puede
 dar un fichero roto, y una copia rota parece un respaldo hasta el día que la necesitas. Un
-cron en el appliance ejecuta `snapshot-db.sh` (usa `sqlite3 .backup`, valida con
+cron en `nidavellir` ejecuta `snapshot-db.sh` (usa `sqlite3 .backup`, valida con
 `integrity_check` y publica con un `mv` atómico) poco antes de que el NAS tire.
 
 ```bash
@@ -292,75 +270,10 @@ flowchart LR
     G -- si --> H[Registrar en CHANGELOG]
 ```
 
-## Paso 10 — Plan de corte (gantt)
+## Paso 10 — Orden del despliegue
 
-```mermaid
-gantt
-    title Cutover MVP NVR
-    dateFormat YYYY-MM-DD
-    section Preparacion
-    Camaras y reservas DHCP     :a1, 2026-08-31, 1d
-    Docker y almacenamiento     :a2, after a1, 1d
-    section Despliegue
-    Compose y primer arranque   :crit, a3, after a2, 1d
-    Verificacion funcional      :a4, after a3, 1d
-    section Cierre
-    Endurecimiento nftables     :crit, a5, after a4, 1d
-    Observacion 72h carga/disco :a6, after a5, 3d
-```
-
-## Anexo — Migración de nombres a Fenrir (una sola vez)
-
-El despliegue que ya estaba corriendo se llamaba `nvr`/`frigate` y vivía en `/opt/nvr` y
-`/srv/frigate`. Este anexo lo lleva a los nombres nuevos. **No forma parte del runbook**:
-una instalación desde cero ya nace con ellos.
-
-**Lo primero, porque decide el orden de todo lo demás:** el nombre del proyecto compose
-cambia. Un `docker compose down` con el compose *nuevo* no encuentra el stack viejo y lo
-deja huérfano, con el contenedor `frigate` retenido y el puerto 8971 ocupado. Hay que
-pararlo **con el compose viejo, antes de mover nada**.
-
-```bash
-# 1. Parar el stack viejo, desde su propio directorio y su propio compose
-cd /opt/nvr && docker compose down
-
-# 2. Mover datos y raiz de despliegue
-sudo mv /srv/frigate /srv/fenrir
-sudo mv /opt/nvr     /opt/fenrir
-
-# 3. Traer los artefactos renombrados
-cd /opt/fenrir/repo && git pull
-cp deploy/docker-compose.yml /opt/fenrir/
-cp deploy/frigate/config.yml /srv/fenrir/config/
-
-# 4. Levantar con los nombres nuevos
-cd /opt/fenrir && docker compose up -d
-docker ps --filter name=fenrir-frigate
-```
-
-**Por qué mover la media no rompe la base.** `recordings.path` guarda la ruta *interna del
-contenedor* — `/media/frigate/recordings/...` en las 5.298 filas del 2026-09-09, sin una
-sola excepción — y el destino del montaje no cambia: sigue siendo `/media/frigate`. Lo que
-se mueve es el origen en el host. Comprobarlo antes de mover, no después:
-
-```bash
-docker exec fenrir-frigate python3 -c "import sqlite3;   print(sqlite3.connect('/config/frigate.db').execute(   'select distinct substr(path,1,25), count(*) from recordings group by 1').fetchall())"
-```
-
-Si aparece algún prefijo que empiece por `/srv/`, **parar**: esa fila sí guarda ruta de
-host y habría que reescribirla antes de mover nada.
-
-**Verificación del salto** (todo esto debería seguir igual que antes):
-
-```bash
-docker logs fenrir-frigate 2>&1 | grep -iE "safe mode|Config Validation Errors" | head  # vacio
-docker exec fenrir-frigate du -sh /media/frigate/recordings   # el mismo tamano de antes
-```
-
-**Costura que queda con el nombre viejo, a propósito**: el usuario y los tópicos MQTT
-siguen siendo `frigate` y `frigate/#`. Viven en el broker de `yggdrasil`, con su ACL, y los
-consume Node-RED: renombrarlos es un cambio de la plataforma con clientes que romper, no
-parte de esta migración.
+Las fechas dependen del apagado para instalar el disco (HIG-342); el orden y las dependencias están en el
+proyecto FENRIR de Linear.
 
 ## Registro
 Cada ejecución de este runbook se anota en `CHANGELOG.md` (`[Unreleased]` → versión al

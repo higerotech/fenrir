@@ -191,6 +191,7 @@ la última columna. Un caso sin evidencia **no cuenta como aprobado**.
 | S-07 | A5 | `mosquitto_sub -t '#'` sin credenciales contra el broker existente | Rechazado por `allow_anonymous false` |
 | S-12 | ADR-0008, ADR-0010 | Con las credenciales de `frigate`: publicar fuera de `frigate/#`, suscribirse a cualquier tópico, y publicar `OFF` en `frigate/<camara>/recordings/set` | Lo primero se rechaza, no recibe ningún mensaje y la cámara **sigue grabando** |
 | S-13 | T9, ADR-0010 | Pedir `fenrir.prom` desde un equipo de la LAN que no sea el appliance; buscar en el fichero `rtsp://` y `cmdline`; con `frigate/#` abierto en Nornas, disparar T-04 | Sin respuesta; cero coincidencias; ningún tópico `snapshot` |
+| S-14 | T6 | Desde otro equipo de la LAN: `nmap -Pn <ip-nidavellir> -p 5000,8554,8971` | El 8971 abierto; el 5000 y el 8554 cerrados |
 | S-08 | SR05 | `docker image inspect` del digest desplegado contra el registrado en la fase 03 | Coinciden |
 | S-10 | T8 | Desde la cuenta `nvrbackup` por SSH: intentar escribir, borrar o salir del árbol `/srv/fenrir` | Todo rechazado: la clave está restringida por `command=` a rsync de solo lectura |
 | S-09 | A1 | Diez intentos de login fallidos seguidos | Quedan registrados y son revisables en el log (A09) |

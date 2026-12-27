@@ -102,6 +102,6 @@ También se reabre al pasar de 2 cámaras. La tercera se evalúa en HIG-363.
   pasar por el appliance. El vídeo se valida en HIG-341.
 - **ADR-0008:** el broker y Prometheus están en el otro host. Ya no hay red Docker compartida, y la
   integración se rediseña en ADR-0010 sin publicar el puerto 5000.
-- **`deploy/`:** el driver `i965`, el grupo de render y la red externa son del appliance (HIG-339).
+- **`deploy/`:** el driver `i965`, el grupo de render y la red externa eran del appliance; adaptados en HIG-339.
 - **Threat model:** T2 deja de amenazar al router y pasa a los servicios vecinos; T1 queda
   confinada al disco dedicado. Revisado en HIG-337, junto con el charter, RNF01 y RNF03.

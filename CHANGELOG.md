@@ -31,6 +31,16 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
   métricas cruzan la LAN entre hosts.
 - **Pendiente:** los umbrales de las alertas (HIG-345, HIG-355).
 
+### `deploy/` y runbook para `nidavellir` (2026-12-27)
+
+- **Compose:** decodificación con el driver de AMD, tope de 2 núcleos, red propia en lugar de la externa, y
+  Docker se niega a arrancar si el disco dedicado no está montado.
+- **El puerto 8554 deja de publicarse.** Servía el vídeo sin contraseña a cualquier equipo de la LAN.
+- **Una credencial por cámara:** `FRIGATE_CAM1_USER` y `FRIGATE_CAM2_USER`, con sus contraseñas, sustituyen a
+  `FRIGATE_RTSP_USER` y `FRIGATE_RTSP_PASSWORD`. `IOT_NETWORK` desaparece del `.env`.
+- **MQTT por el 8883 con TLS** y sin imágenes en el bus (ADR-0010).
+- **Runbook** reescrito para el host nuevo; se retira el anexo de migración de nombres, ya ejecutado.
+
 ### Integración entre hosts (2026-12-27)
 
 - **ADR-0010:** los eventos van al broker de la plataforma por la LAN y las métricas por un fichero que solo
