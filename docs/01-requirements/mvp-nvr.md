@@ -112,8 +112,7 @@ satisfechos; esto los refuerza. El presupuesto concreto:
 | Componente | Techo | Cómo se impone |
 |---|---|---|
 | Contenedor `fenrir-frigate` (incluye tmpfs y shm) | 3 GB | `mem_limit` en el compose |
-| Contenedor `mosquitto` | 128 MB | `mem_limit` |
-| **Total del proyecto** | **≤3,2 GB de los 8 GB** | Suma de los anteriores |
+| **Total del proyecto** | **≤3 GB de los 8 GB** | Es su único contenedor: el broker es de la plataforma (ADR-0008) |
 | `MemAvailable` del host en régimen normal | ≥4 GB | Alerta (fase 06) |
 | Swap atribuible al NVR | 0 en régimen normal | Alerta: swapear castiga al mismo HDD que graba |
 
@@ -152,9 +151,6 @@ requirementDiagram
     element Frigate {
       type: "servicio"
     }
-    element Mosquitto {
-      type: "servicio"
-    }
     element Nftables {
       type: "control de red"
     }
@@ -163,7 +159,7 @@ requirementDiagram
     }
     Frigate - satisfies -> RF01
     Frigate - satisfies -> RF02
-    Mosquitto - satisfies -> RF05
+    Frigate - satisfies -> RF05
     Nftables - satisfies -> SR01
     VerifDespliegue - verifies -> RF01
     VerifDespliegue - verifies -> RF02
@@ -189,7 +185,7 @@ flowchart LR
       FW[Appliance router] --> NVR[Frigate NVR]
       CAM1[C310 num 1] -->|"RTSP en claro"| NVR
       CAM2[C310 num 2] -->|"RTSP en claro"| NVR
-      NVR -->|"eventos"| MQTT[(Mosquitto)]
+      NVR -->|"eventos"| MQTT[(Broker de la plataforma)]
       MQTT --> NR[Node-RED]
       NVR --> HDD[(Media HDD)]
     end

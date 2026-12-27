@@ -15,7 +15,7 @@
         lo gobierna el proyecto de la plataforma, ADR-0008)
   - [ ] Escaneo de imagen (`trivy image` o `docker scout cves`) revisado; CVEs críticos triados
   - [ ] Release notes de 0.17.2 leídas (cambios de schema respecto al config)
-- [ ] Secretos (A02): escaneo del repo (`gitleaks detect`) limpio; `.env` y `passwd` ignorados
+- [ ] Secretos (A02): escaneo del repo (`gitleaks detect`) limpio; `.env` ignorado
 - [ ] **HITL**: Jeremi acepta los CVEs residuales de las imágenes base
 
 Al aprobar: cortar el siguiente MINOR (previsto `0.5.0`).

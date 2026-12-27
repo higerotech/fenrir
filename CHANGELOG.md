@@ -19,6 +19,19 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
 - Charter, PRD, arquitectura, threat model, plan de pruebas y observabilidad todavía describen el
   appliance y citan ADR-0002. Se enmiendan en HIG-337.
 
+### Documentación sin contradicciones (2026-12-27)
+
+- **Retención y volumen:** 5 días de continuo en todos los documentos, a los ~14 GB/día medidos y no
+  a los 43 estimados. ADR-0004 pasa a 1.2.0: el desvío obligaba a revisarla y se mantienen los 5 días.
+- **Broker:** ningún documento describe ya un Mosquitto propio del NVR (ADR-0008). El presupuesto de
+  memoria del proyecto baja de 3,2 a 3 GB, porque su único contenedor es Frigate.
+- **Observabilidad:** el diagrama muestra a Prometheus y Alertmanager en lugar del sondeo con Node-RED,
+  y la tabla de alertas coincide con las reglas: 7 del NVR y 7 del host. `node_exporter` consta como
+  especificado, no como desplegado.
+- **Resolución y nombres:** stream1 es 2304×1296; se corrigen `fenrir-rules.yml`, el servicio `fenrir`
+  y el usuario lector de MQTT. El README de Prometheus dice cómo recuperar el dashboard retirado.
+- Lo que depende del host nuevo sigue pendiente en HIG-337.
+
 ### Retirado del appliance (2026-09-11)
 
 **Fenrir no está desplegado en ningún host.** Se desmontó del appliance por CPU. Las entradas
@@ -40,6 +53,16 @@ de esta sección con fecha del 2026-09-09 describen una instalación que ya no e
 
 No consta que antes se probaran las palancas que ADR-0002 pedía agotar (`detect.fps` a 4,
 `cpuset`, menos objetos rastreados). El placement nuevo está en ADR-0009.
+
+### Séptima alerta y ajuste del detector (2026-09-10)
+
+Registro tardío de la PR #21, que se fusionó sin entrada en este fichero.
+
+- **`CpuNvrAlta`, la séptima alerta del NVR:** CPU de la máquina >70 % durante 15 min. Usa la serie
+  `pid="frigate.full_system"`, la única en escala 0-100; las demás son por proceso y relativas a un
+  núcleo. El umbral es 70 y no el 50 de RNF01 porque la media real ya era del 56 %.
+- **`DetectorSaturado`** pasa de avisar con cualquier frame descartado a hacerlo con una media de
+  10 min por encima de 0,5. Siguió sonando: entre el 10 y el 11 % de los frames no se analizaban.
 
 ### Observabilidad instalada (2026-09-09 18:21)
 

@@ -6,7 +6,8 @@
 * **Fase AI-DLC:** 02-design
 * **Versión:** 0.1.0
 * **Gate:** 1
-* **Alcance:** NVR (Frigate + Mosquitto + media) sobre el appliance router compartido
+* **Alcance:** NVR (Frigate + media) sobre el appliance router compartido, y su usuario en el broker
+  MQTT de la plataforma (ADR-0008)
 * **Metodología:** STRIDE + DREAD
 * **Clasificación de datos (ref):** `docs/00-project/data-classification.md`
 
@@ -27,8 +28,8 @@ es el insumo de este análisis — no se duplica (regla anti-ruido). Trust bound
 |---|---|---|---|---|---|---|
 | UI Frigate (8971) | Fuerza bruta login → password fuerte, LAN-only | Config alterada → permisos 600 y git | Sin log centralizado (aceptado MVP) | Sesiones robadas en LAN → riesgo bajo, HTTPS interno | Flood LAN (bajo) | Puerto 5000 sin auth → **no publicado** |
 | Streams RTSP cámaras | Cámara falsa suplanta IP → reserva DHCP + credencial por cámara | Inyección de video (MITM LAN) → aceptado L1, LAN física controlada | — | **Video y credenciales en claro** → confinado a LAN, VLAN futura | Desconexión de cámara → watchdog `frigate/available` | Firmware cámara comprometido → egress deny, actualizaciones |
-| Mosquitto (1883) | Cliente anónimo → `allow_anonymous false` + passwd | Publicación de eventos falsos → credencial única por cliente | — | Metadatos de presencia en topics → auth obligatoria | Flood de publish → solo 2 clientes autorizados | — |
-| Media store (HDD) | — | Borrado/alteración local → acceso físico controlado | — | Robo del disco → sin cifrado, riesgo asumido. **El respaldo duplica la exposición al NAS (T8)** | **Disco lleno** → retención + purga + alerta 90 % | — |
+| Broker MQTT de la plataforma (1883) | Cliente anónimo → `allow_anonymous false` + passwd | Publicación de eventos falsos → credencial única por cliente | — | Metadatos de presencia en topics → auth obligatoria | Flood de publish → solo clientes autenticados; la ACL limita a `frigate` a `frigate/#` | — |
+| Media store (HDD) | — | Borrado/alteración local → acceso físico controlado | — | Robo del disco → sin cifrado, riesgo asumido. **El respaldo duplica la exposición al NAS (T8)** | **Disco lleno** → retención + purga + alerta al 85 % | — |
 | Host compartido (router) | — | — | — | — | **Detector CPU compite con NAT/WireGuard** → límite fps, nice/cpuset opcional. **Memoria**: sin `mem_limit` el OOM killer elige víctima por heurística → límite por contenedor (T7) | Escape de contenedor → imagen oficial pineada, sin privileged |
 
 ## Amenazas priorizadas (DREAD)
@@ -65,7 +66,7 @@ quadrantChart
 
 ## Controles y trazabilidad
 - T1, T2 → `deploy/frigate/config.yml` (retención, fps) + runbook §7 (verificación de carga)
-  + reglas de disco en `deploy/prometheus/frigate-rules.yml`. El control *"ruta dedicada"*
+  + reglas de disco en `deploy/prometheus/fenrir-rules.yml`. El control *"ruta dedicada"*
   del diseño **no está disponible** en este host y se sustituye por umbral más conservador.
 - T4, T5 → reglas nftables del proyecto router (pendientes de MACs/IPs definitivas de las
   cámaras — **entrada para el ciclo de configuración de red ya en curso**).
@@ -75,7 +76,7 @@ quadrantChart
   egress deny, devolver T3 a 4.2.
 - T8 → ADR-0006: el NAS tira por SSH y el appliance no monta nada, así que el respaldo no
   añade dependencias ni puntos de bloqueo al host que enruta. Verificación en T-19.
-- T7 → `mem_limit` en ambos servicios (RNF03) + SLI `frigate_mem_usage_percent` y alerta de
+- T7 → `mem_limit` en el contenedor (RNF03) + SLI `frigate_mem_usage_percent` y alerta de
   `MemAvailable` del host; verificación en T-17. El acoplamiento T1→T7 es el hallazgo que
   motivó el requisito: el disco lleno no es solo un problema de disco.
 - SR06 (audio) → `deploy/frigate/config.yml`: `ffmpeg.output_args.record: preset-record-generic`.

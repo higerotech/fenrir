@@ -20,17 +20,18 @@ trazados a los requisitos que los justifican.
 
 ## El dashboard vive en la plataforma, no aqui
 
-Los paneles de Fenrir estan en `higerotech/yggdrasil` :: `deploy/grafana/dashboards/fenrir/fenrir-nvr.json` (uid `fenrir-nvr`, carpeta `Fenrir` en
-Odin). Al contrario que las reglas, el dashboard **no** se duplica aqui: Grafana lo
+Los paneles de Fenrir los gobierna `higerotech/yggdrasil`. **Hoy no existen alli**: se retiraron
+con el despliegue. El JSON (uid `fenrir-nvr`, 14 paneles) se recupera de su historial de git, en el
+commit `f11fae8`: `deploy/grafana/dashboards/fenrir/fenrir-nvr.json`. Al contrario que las reglas, el dashboard **no** se duplica aqui: Grafana lo
 gobierna la plataforma y un JSON de 14 paneles mantenido en dos sitios se desincroniza
 el primer dia.
 
-Lo que si sigue viviendo aqui es **el umbral y su porque**. Los paneles dibujan los
+Lo que si sigue viviendo aqui es **el umbral y su porque**. Los paneles dibujaban los
 mismos numeros que las alertas de este directorio, para que panel y alerta no puedan
 contradecirse: 50 % de CPU (presupuesto RNF01) y 70 % (CpuNvrAlta), 47 % de memoria
 (donde el appliance baja de los 4 GB de RNF03), 80 % por proceso (FenrirMemoriaAlta) y
 0,5 fps de media en 10 min (DetectorSaturado). Si cambia un umbral aqui, hay que
-cambiarlo alli.
+cambiarlo alli al reinstalarlos.
 
 ## Las anotaciones van en castellano por una razon
 

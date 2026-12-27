@@ -11,7 +11,7 @@
 |---|---|---|
 | NVR | Network Video Recorder: sistema que ingiere, graba y analiza streams IP | Vigilancia |
 | Cámara | Fuente RTSP registrada en Frigate (Tapo C310) | Vigilancia |
-| stream1 / stream2 | Streams RTSP de la C310: principal 1080p (grabación) y sub-stream 640×360 (detección) | Vigilancia |
+| stream1 / stream2 | Streams RTSP de la C310: principal 2304×1296 (grabación) y sub-stream 640×360 (detección) | Vigilancia |
 | Cuenta de cámara | Credencial local creada en la app Tapo que habilita RTSP/ONVIF sin nube | Vigilancia |
 | go2rtc | Restreamer embebido en Frigate: multiplexa 1 conexión a cámara hacia N consumidores (WebRTC/RTSP) | Vigilancia |
 | Detector | Proceso que ejecuta el modelo de detección de objetos (CPU en este MVP) | Vigilancia |
@@ -20,7 +20,7 @@
 | Segmento | Trozo de video grabado en disco sujeto a retención | Vigilancia |
 | Retención | Días que se conservan segmentos continuos vs eventos antes de purgarse | Vigilancia |
 | VAAPI | API de aceleración de video de Intel; en Ivy Bridge vía driver i965 | Vigilancia |
-| Broker MQTT | Mosquitto: bus de eventos entre Frigate y Node-RED | Vigilancia |
+| Broker MQTT | Bus de eventos entre Frigate y Node-RED. Es el Mosquitto de la plataforma, no uno propio (ADR-0008) | Vigilancia |
 | Appliance | El equipo i3-3240 que actúa como router dual-WAN y ahora hospeda el NVR | Red doméstica |
 | Reserva DHCP | Asignación fija de IP por MAC en dnsmasq para cada cámara | Red doméstica |
 | Trust boundary LAN | Perímetro nftables: nada del NVR ni de las cámaras es alcanzable desde las WAN | Red doméstica |
