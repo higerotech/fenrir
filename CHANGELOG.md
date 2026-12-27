@@ -37,7 +37,8 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
   lee el appliance. El puerto 5000 sigue sin publicarse.
 - **La cuenta MQTT de Frigate pasa a solo escritura.** Con la anterior, quien tuviera su credencial podía
   parar la grabación. Probado con la versión de Mosquitto de la plataforma.
-- **Sin imágenes por MQTT**, que Frigate publica por defecto. T9 baja de 4.4 a 3.8 y se acepta sin cifrar.
+- **Sin imágenes por MQTT**, que Frigate publica por defecto. T9 baja de 4.4 a 2.6.
+- **MQTT cifrado con TLS** entre `nidavellir` y el appliance, con una autoridad propia (HIG-365).
 
 ### Documentación sin contradicciones (2026-12-27)
 

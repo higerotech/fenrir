@@ -1,4 +1,4 @@
-# ADR-0010: Integración entre hosts: MQTT de solo escritura y métricas por fichero
+# ADR-0010: Integración entre hosts: MQTT cifrado de solo escritura y métricas por fichero
 
 * **Estado:** accepted (la acepta Jeremi al fusionar el PR de HIG-338)
 * **Fecha:** 2026-12-27
@@ -7,8 +7,8 @@
 * **Versión:** 1.0.0
 * **ID:** ADR-0010
 * **Supersede / Superseded-by:** sustituye el apartado **Red** de ADR-0008; el resto de ADR-0008 sigue vigente
-* **Controles OWASP afectados:** A01 (cuenta MQTT de solo escritura), A02 (el 5000 sigue sin publicarse), A09
-  (métricas y alertas)
+* **Controles OWASP afectados:** A01 (cuenta MQTT de solo escritura), A02 (el 5000 sigue sin publicarse), A04
+  (MQTT con TLS), A09 (métricas y alertas)
 * **Contraparte:** PRD F-003 y ADR-0016 de `higerotech/yggdrasil`
 
 ## Contexto
@@ -46,9 +46,19 @@ Comprobado el 2026-12-27 en el código de Frigate 0.17.2 y con Mosquitto 2.0.22,
   memoria del cgroup del contenedor, que es la fuente de RNF01 y RNF03.
 - **El 5000 no se publica en ninguna interfaz.** T6 no cambia.
 
-**3. El tramo MQTT va sin cifrar, y se acepta por escrito.** Con los puntos anteriores, quien escuche en la LAN
-obtiene los metadatos de los eventos y una credencial que solo sirve para publicar eventos falsos. El vídeo RTSP de las
-cámaras ya viaja en claro por la misma red, así que cifrar solo el MQTT no protegería la presencia en casa.
+**3. El tramo MQTT va cifrado con TLS** (decisión de Jeremi del 2026-12-27, HIG-365).
+
+- Frigate se conecta al puerto 8883 del broker con `tls_ca_certs`, que apunta al certificado de una autoridad propia de
+  la plataforma. El certificado de la autoridad es público; su clave privada no sale del appliance.
+- Frigate comprueba la autoridad y que el certificado corresponda a la dirección del broker. `tls_insecure` queda
+  prohibido, porque quita la segunda comprobación.
+- El usuario `frigate` solo existe en el 8883: si la configuración apunta por error al 1883, el broker lo rechaza.
+
+Probado con Mosquitto 2.0.22 y `paho-mqtt` 2.1, la librería de Frigate: conecta por TLS 1.3, y falla con otra
+autoridad, con otro nombre, sin TLS en el 8883 y con su usuario en el 1883.
+
+**Lo que sigue en claro, aceptado por escrito:** las métricas, que no llevan credenciales ni recuento de detecciones, y
+el vídeo RTSP de las cámaras, que muestra la presencia en casa a quien pueda escuchar esa parte de la red.
 
 ### Contrato de tópicos
 
@@ -78,22 +88,23 @@ aunque Frigate esté parado. `FenrirCaido` pasa a `fenrir_up == 0`, más una ale
 
 | Opción | Pros | Contras | Riesgo de seguridad |
 |---|---|---|---|
-| **MQTT directo de solo escritura y fichero de Thor (elegida)** | Sin puertos nuevos ni contenedores nuevos; patrón ya probado con Bragi | Un recolector que mantener; MQTT en claro en la LAN | Bajo |
-| MQTT con TLS | Oculta credencial y metadatos | Una CA y certificados que renovar, y un segundo puerto en el broker; el vídeo sigue en claro en la misma LAN | Menor, pero protege poco por sí solo |
+| **MQTT con TLS y solo escritura, y fichero de Thor (elegida)** | Oculta credencial y metadatos; sin contenedores nuevos | Una autoridad y un certificado que renovar, un puerto más en el broker y un recolector que mantener | Bajo |
+| Lo mismo con MQTT en claro | Nada que renovar | Quien escuche en la LAN ve la presencia en casa y la credencial | Medio |
 | Publicar el 5000 solo para el appliance | Prometheus lee directo, sin recolector | Ese puerto da la API completa sin contraseña: un fallo en el filtro abre el NVR entero | Alto |
 | Leer las métricas por el 8971 | Puerto ya publicado y con sesión | Prometheus tendría que iniciar sesión y renovar el token, con un usuario de la interfaz | Medio: credencial de la interfaz fuera del host |
 | Un broker en `nidavellir` con puente | Los eventos no se pierden si cae el appliance | Contradice ADR-0008: otro broker y otras credenciales | Más superficie |
 
 ## Consecuencias
 
-- **Positivas:** la credencial MQTT robada ya no sirve para parar la grabación; no salen imágenes por el bus; ningún
-  puerto nuevo.
+- **Positivas:** la credencial MQTT robada ya no sirve para parar la grabación; no salen imágenes por el bus; los eventos
+  no se pueden leer escuchando la red.
 - **Negativas:** ninguna automatización puede activar o pausar cámaras por MQTT. Si hiciera falta, se abre un tópico
   concreto, nunca `frigate/#`.
+- **Si caduca el certificado:** Fenrir sigue grabando, pero dejan de llegar los eventos. Hay una alerta 30 días antes.
 - **Si cae el appliance:** Fenrir sigue grabando, pero los eventos de ese rato no se reenvían: Frigate los descarta sin
   conexión. Las métricas dejan un hueco.
 - **Por comprobar en el despliegue (HIG-346):** que ningún evento largo supere los
   64 KB que admite el broker.
-- **Impacto en el threat model:** T9 baja de 4.4 a 3.8 y queda aceptada.
-- **Condición de revisión:** que las cámaras pasen a una VLAN o a RTSP cifrado, porque entonces el MQTT sería el único
-  tramo en claro; o que se necesite dar órdenes a Frigate por MQTT.
+- **Impacto en el threat model:** T9 baja de 4.4 a 2.6.
+- **Condición de revisión:** que se necesite dar órdenes a Frigate por MQTT, o que las métricas pasen a incluir datos de
+  presencia.

@@ -44,7 +44,7 @@ C4Container
 
     Rel(tester, frigate, "Ejecuta L2 contra la UI de", "HTTPS 8971")
     Rel(cam, frigate, "Alimenta los casos con video real", "RTSP 554")
-    Rel(frigate, mosq, "Se verifica el evento publicado en", "MQTT 1883")
+    Rel(frigate, mosq, "Se verifica el evento publicado en", "MQTT sobre TLS 8883")
     Rel(frigate, media, "Se mide crecimiento y purga en", "df y find")
     Rel(externo, frigate, "Debe fallar el alcance a", "nmap L3")
 
@@ -184,7 +184,7 @@ la última columna. Un caso sin evidencia **no cuenta como aprobado**.
 | S-01 | A1 acceso UI | Abrir `https://IP:8971` sin sesión desde otro equipo de la LAN | Pide login, y una credencial inválida no entra |
 | S-02 | A1 / T6 | `curl -s http://IP-LAN:5000/api/config` desde la LAN | Conexión rechazada: el puerto no está publicado |
 | S-03 | A2 / T5 | `sudo ss -lntup` filtrando los puertos del proyecto | Ninguna línea con `0.0.0.0` ni `*` |
-| S-04 | A2 / T5 | Desde datos móviles: `nmap -Pn <IP-WAN> -p 8971,8554,8555,1883` | Los cuatro `filtered`, repitiendo por cada WAN |
+| S-04 | A2 / T5 | Desde datos móviles: `nmap -Pn <IP-WAN> -p 8971,8554,8555,1883,8883` | Los cinco `filtered`, repitiendo por cada WAN |
 | S-11 | T4 | Simulando la IP de una cámara, intentar alcanzar otros equipos de la LAN | Bloqueado, o riesgo aceptado por escrito según lo que decida HIG-351 |
 | S-05 | A3 | Desde una cámara, o simulando su IP, intentar salir a internet | Bloqueado por la regla de egress |
 | S-06 | A4 / T1→T7 | Rellenar `/srv/fenrir` hasta el 92 % con `fallocate` y esperar. Vigilar a la vez `docker exec fenrir-frigate df -h /tmp/cache` y `free -h` | Salta la alerta de watermark; los demás servicios del host no se degradan; **y el `tmpfs` no arrastra la memoria del host**: si Frigate muere, lo hace por su `mem_limit` y no se lleva a otro servicio. **Borrar el archivo al terminar** |

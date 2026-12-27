@@ -43,7 +43,7 @@ C4Context
     Rel(jeremi, nvr, "Administra y revisa", "HTTPS 8971 LAN")
     Rel(hogar, nvr, "Ve en vivo", "WebRTC 8555 LAN")
     Rel(nvr, camaras, "Ingiere video de", "RTSP 554 en claro")
-    Rel(nvr, nodered, "Publica eventos a", "MQTT 1883")
+    Rel(nvr, nodered, "Publica eventos a", "MQTT sobre TLS, 8883")
     Rel(wg, nvr, "Accede vía túnel a", "WireGuard UDP")
     Rel(camaras, tapocloud, "Telemetría opcional a", "TLS saliente")
 

@@ -38,7 +38,7 @@ C4Container
     Rel(cam2, frigate, "Envia stream1 y stream2 a", "RTSP en claro")
     Rel(frigate, media, "Escribe segmentos en", "ext4 local")
     Rel(frigate, cfgdb, "Lee config y persiste metadatos en", "ext4 local")
-    Rel(frigate, mosquitto, "Publica eventos en", "MQTT 1883 auth")
+    Rel(frigate, mosquitto, "Publica eventos en", "MQTT sobre TLS 8883, auth")
     Rel(nodered, mosquitto, "Se suscribe a frigate/# en", "MQTT 1883 auth")
     Rel(prom, frigate, "Recoge metricas de", "fichero servido por Thor, solo al appliance")
     Rel(jeremi, frigate, "Usa UI autenticada de", "HTTPS 8971 / WebRTC 8555")
@@ -49,7 +49,7 @@ C4Container
 
 **Frontera entre hosts.** El broker y Prometheus están en el appliance de red y Fenrir en
 `nidavellir`, así que ya no comparten red Docker como preveía ADR-0008. Los eventos MQTT y las
-métricas cruzan la LAN como fija ADR-0010: una cuenta MQTT de solo escritura y un fichero de métricas
+métricas cruzan la LAN como fija ADR-0010: una cuenta MQTT de solo escritura sobre TLS y un fichero de métricas
 que solo puede leer el appliance.
 
 Nota C4 Component: los internos de Frigate (go2rtc, detector, recorder) son COTS y su
@@ -114,7 +114,7 @@ erDiagram
 | UI + API | `https://<ip-lan>:8971/` | HTTPS | Login Frigate (admin generado al primer arranque) | Jeremi / hogar |
 | Restream | `rtsp://<ip-lan>:8554/<camara>` | RTSP | go2rtc | Consumidores LAN (VLC) |
 | Vivo baja latencia | `:8555` TCP/UDP | WebRTC | Sesión UI | Navegador/móvil (requiere `go2rtc.webrtc.candidates`; sin ellos degrada a MSE y RF04 no se cumple) |
-| Eventos | topic `frigate/events` | MQTT | Usuario `frigate` del broker, solo escritura (ADR-0010) | Node-RED |
+| Eventos | topic `frigate/events` | MQTT sobre TLS (8883) | Usuario `frigate` del broker, solo escritura (ADR-0010) | Node-RED |
 | Disponibilidad | topic `frigate/available` | MQTT | ídem | Node-RED (watchdog) |
 | Métricas | `fenrir.prom`, servido por Thor | HTTP | Solo admite la IP del appliance | Prometheus |
 
