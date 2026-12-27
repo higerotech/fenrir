@@ -11,6 +11,28 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
 
 ## [Unreleased]
 
+### Retirado del appliance (2026-09-11)
+
+**Fenrir no está desplegado en ningún host.** Se desmontó del appliance por CPU. Las entradas
+de esta sección con fecha del 2026-09-09 describen una instalación que ya no existe.
+
+- **Motivo, medido sobre 24 h:** el appliance promedió **45,7 % de CPU con picos del 96,5 %**, y
+  Frigate consumía el **33,8 % de la máquina** (135 % de un núcleo), unos 30 puntos solo del
+  detector. La función principal de ese equipo es enrutar, y manda sobre el NVR (ADR-0002).
+- **No fue la memoria:** máximo del 38,1 % en 24 h, sin tocar swap. Tampoco el pico de E/S del
+  47 % de iowait, que era la tormenta de arranque tras un reinicio.
+- **El detector no daba abasto:** entre el 10 y el 11 % de los frames se quedaba sin analizar en
+  ambas cámaras.
+- **Borrado, y es irreversible:** 35 GB de grabaciones y `frigate.db` con 1.185 eventos. No había
+  copia, porque el respaldo de ADR-0006 nunca llegó a montarse.
+- **Retirado también de la plataforma** (`higerotech/yggdrasil` 0.5.3): el job de scrape, las 7
+  alertas, el usuario MQTT `frigate` con su ACL y el dashboard.
+- **Comprobado el 2026-12-27** en los dos hosts de la plataforma: sin contenedores, imagen ni
+  directorios de Fenrir.
+
+No consta que antes se probaran las palancas que ADR-0002 pedía agotar (`detect.fps` a 4,
+`cpuset`, menos objetos rastreados). El placement nuevo se decide en HIG-335.
+
 ### Observabilidad instalada (2026-09-09 18:21)
 
 El job y las 6 alertas del NVR ya viven en el Prometheus del host

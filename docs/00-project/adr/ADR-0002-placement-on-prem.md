@@ -2,6 +2,8 @@
 
 * **Estado:** accepted (condicional) — aprobada 2026-08-30 por mérito de diseño;
   verificación diferida a T-11/T-12 del Gate 3. Ver §Verificación diferida.
+* **Aviso (2026-09-11):** Fenrir se retiró del appliance por CPU (ver `CHANGELOG.md`). Este
+  placement ya no se aplica; queda pendiente la ADR que la sustituya.
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design
