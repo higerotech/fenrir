@@ -5,7 +5,7 @@
 * **Fecha:** 2026-12-27
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design
-* **Versión:** 1.0.0
+* **Versión:** 1.1.0 (enmienda 2026-12-27: disco dedicado y cámaras en la LAN)
 * **ID:** ADR-0009
 * **Supersede / Superseded-by:** **supersede a ADR-0002**
 * **Controles OWASP afectados:** A05 (segmentación de red)
@@ -46,8 +46,9 @@ Medido el 2026-12-27, solo en lectura:
    alcance del charter.
 3. **Decodificación:** por la iGPU AMD (VAAPI). **Sin verificar:** el dispositivo de render existe,
    pero falta comprobar que decodifica H.264.
-4. **Grabaciones:** en el NVMe, con el directorio de Fenrir acotado para que no pueda llenar un
-   disco que guarda otros datos. El mecanismo se elige al preparar el host (HIG-342).
+4. **Grabaciones:** en un **disco dedicado de 1 TB**, instalado antes del despliegue (HIG-342). Si el
+   disco no está montado, Fenrir no arranca. *Enmienda 2026-12-27:* la versión 1.0.0 usaba el NVMe,
+   que está al 72 % y guarda otros datos; los ~105 GB del MVP lo dejaban cerca del 83 %.
 5. **Límites del contenedor:** `cpus: 2.0` y `mem_limit: 3g`. Protegen a los demás servicios aunque
    Frigate se desboque. ADR-0002 no ponía tope de CPU.
 
@@ -90,17 +91,17 @@ cualquiera de estas:
 - Otro servicio del host se degrada de forma medible y se arregla al parar Fenrir.
 - El host vuelve a sufrir cortes bruscos con Fenrir en marcha y se le pueden atribuir.
 
-También se reabre al pasar de 2 cámaras.
+También se reabre al pasar de 2 cámaras. La tercera se evalúa en HIG-363.
 
 ## Consecuencias
 
-- **Positivas:** un fallo del NVR ya no afecta al enrutamiento de la casa. No hay gasto.
-- **Negativas:** si cae `nidavellir`, caen a la vez Fenrir y los demás servicios. Las cámaras quedan
-  detrás del appliance, así que la grabación depende de los dos equipos mientras dure ADR-0007.
-- **ADR-0007:** el argumento de la ruta conectada valía para el appliance. Desde `nidavellir` el
-  tráfico RTSP se enruta a través de él, y hay que comprobarlo (HIG-341).
+- **Positivas:** un fallo del NVR ya no afecta al enrutamiento de la casa. El único gasto es el disco.
+- **Negativas:** si cae `nidavellir`, caen a la vez Fenrir y los demás servicios. Instalar
+  el disco exige apagar el host una vez.
+- **ADR-0007:** *enmienda 2026-12-27:* `nidavellir` alcanza las cámaras directamente por la LAN, sin
+  pasar por el appliance. El vídeo se valida en HIG-341.
 - **ADR-0008:** el broker y Prometheus están en el otro host. Ya no hay red Docker compartida, y la
   integración se rediseña en HIG-338 sin publicar el puerto 5000.
 - **`deploy/`:** el driver `i965`, el grupo de render y la red externa son del appliance (HIG-339).
-- **Threat model:** T2 deja de amenazar al router y pasa a los servicios vecinos; T1 afecta ahora a
-  un disco compartido con otros datos. Se revisa en HIG-337, junto con el charter, RNF01 y RNF03.
+- **Threat model:** T2 deja de amenazar al router y pasa a los servicios vecinos; T1 queda
+  confinada al disco dedicado. Revisado en HIG-337, junto con el charter, RNF01 y RNF03.

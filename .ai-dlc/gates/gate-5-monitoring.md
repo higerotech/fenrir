@@ -9,14 +9,14 @@
       latencia de vivo, retraso evento→MQTT) y error budget
 - [ ] Watchdog de disponibilidad: Node-RED suscrito a `frigate/available`; alerta si `offline`
 - [ ] Alertas de disco al 85 % y al 92 % en `/srv/fenrir` (T1) con destino real (no solo un log)
-- [ ] Alerta de CPU sostenida >50 % (T2), que es la condición de reapertura de ADR-0002
+- [ ] Alertas de CPU y de frames sin analizar ajustadas a RNF01 (T2), condición de revocación de ADR-0009
 - [ ] Alertas de memoria (T7): `MemAvailable` del host <1,5 GB y Frigate >80 % de su límite
-- [ ] `node_exporter` desplegado y raspado: sin métricas de host, RNF01 y RNF03 no se
-      pueden verificar y ADR-0002 se queda sin condición de revocación medible
+- [ ] Métricas de `nidavellir` y del contenedor recogidas (HIG-345): sin ellas RNF01 y RNF03 no se
+      pueden verificar y ADR-0009 se queda sin condición de revocación medible
 - [ ] Logging de seguridad (A09): logins fallidos de la UI de Frigate revisables
 - [ ] `sequenceDiagram` señal→alerta→on-call y `stateDiagram-v2` del ciclo de incidente
 - [ ] Proceso de incidentes escrito: cámara caída, disco lleno, contenedor en crash-loop,
-      host router degradado
+      servicios vecinos degradados
 - [ ] `timeline` de hitos del ciclo y hallazgos que abren el ciclo 2 (bucle 06 → 01)
 - [ ] **HITL**: Jeremi valida los umbrales de alerta tras 2 semanas de datos reales
 

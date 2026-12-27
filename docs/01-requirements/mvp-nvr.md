@@ -4,7 +4,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 01-requirements
-* **Versión:** 0.1.1 (enmienda 2026-09-05: RNF03, ver nota al pie)
+* **Versión:** 0.2.0 (enmiendas: 2026-09-05, RNF03; 2026-12-27, host nuevo, RNF01 y criterios)
 * **Gate:** 0
 * **Feature/Épica ID:** NVR-MVP-001
 * **Nivel ASVS objetivo:** L1
@@ -13,14 +13,14 @@
 Las cámaras del hogar están fragmentadas: 2× Tapo C310 (RTSP/ONVIF, visibles solo en la
 app Tapo) y 2× Blink Mini (cloud Amazon, sin acceso local). No hay grabación continua
 propia, ni retención controlada, ni eventos integrables con el stack IoT (MQTT/Node-RED)
-que corre en el appliance de red. Se necesita un concentrador local tipo DVR con
+de la plataforma doméstica. Se necesita un concentrador local tipo DVR con
 monitoreo casi en tiempo real y capacidad de ampliar cámaras.
 
 ## Objetivos / No-objetivos
 - **Objetivos:** NVR local con Frigate; ingesta de las 2 C310; DVR continuo con retención;
   vista en vivo ≤2 s; detección de persona/vehículo; eventos por MQTT; cero exposición WAN.
 - **No-objetivos:** integrar Blink Mini (técnicamente inviable: sin RTSP ni workaround
-  mantenido); Coral/GPU; búsqueda semántica (sin AVX2); Home Assistant; audio (legal FL).
+  mantenido); Coral/GPU; búsqueda semántica; Home Assistant; audio (legal FL).
 
 ## Contexto del sistema (C4 Context)
 
@@ -84,8 +84,8 @@ journey
 - **A3 — Cámara comprometida como pivote:** una C310 vulnerada intenta escanear la LAN o
   exfiltrar a internet → regla de egress que aísla a las cámaras (solo puede hablarle el
   NVR; salida a internet bloqueada).
-- **A4 — DoS por disco lleno:** la grabación llena el HDD y tumba servicios del router →
-  media en ruta dedicada + retención con purga + alerta de watermark.
+- **A4 — DoS por disco lleno:** la grabación llena el disco y tumba servicios del host →
+  media en disco dedicado + retención con purga + alerta de watermark.
 - **A5 — Robo de credenciales RTSP:** las credenciales viajan en claro por RTSP → cuentas
   de cámara dedicadas (no la cuenta TP-Link), alcance limitado a la LAN, rotación.
 - **A6 — Captura de audio ilegal:** grabar audio sin consentimiento infringe FL §934.03 →
@@ -99,12 +99,46 @@ journey
 | RF03 | Detectar persona y vehículo con CPU sobre el sub-stream a 5 fps |
 | RF04 | Vista en vivo ≤2 s vía go2rtc (WebRTC) |
 | RF05 | Publicar eventos en MQTT (`frigate/events`) consumibles por Node-RED |
-| RNF01 | CPU sostenida del NVR <50 % para no degradar el enrutamiento |
-| RNF02 | Decodificación por hardware VAAPI (i965) |
+| RNF01 | CPU acotada para no degradar los demás servicios del host y analizar todos los frames |
+| RNF02 | Decodificación por hardware VAAPI |
 | RNF03 | Memoria del proyecto NVR acotada: el host debe conservar ≥4 GB disponibles |
 
+### Definición única de RNF01 y RNF03
+
+Es la única definición: los demás documentos la citan y no la repiten. Los límites vienen de
+ADR-0009.
+
+| Requisito | Medida | Límite | Ventana | Fuente |
+|---|---|---|---|---|
+| RNF01 | CPU del contenedor de Fenrir | ≤1,4 núcleos (35 % de la máquina) | Media de 15 min | Contador de CPU del contenedor, en Prometheus |
+| RNF01 | CPU del host | ≤50 % | Media de 24 h | Métricas de host, en Prometheus |
+| RNF01 | Frames sin analizar, por cámara | ≤1 % | Media de 15 min | `frigate_skipped_fps` / `frigate_camera_fps` |
+| RNF03 | Memoria disponible del host | ≥4 GB | Mínimo en 24 h | Métricas de host, en Prometheus |
+| RNF03 | Memoria del contenedor de Fenrir | ≤80 % de sus 3 GB | Media de 15 min | `frigate_mem_usage_percent` |
+
+Las métricas de host y del contenedor aún no se recogen: las resuelve HIG-345, y sin ellas la
+prueba de carga no puede cerrar estos requisitos.
+
+### Criterios de aceptación
+
+| Requisito | Se cumple cuando | Prueba |
+|---|---|---|
+| RF01 | Las dos cámaras se ven en vivo y entregan stream1 a 2304×1296 y stream2 a 640×360 | T-01, T-02 |
+| RF02 | Aparecen segmentos continuos de ambas cámaras; al día 6 no queda continuo de más de 5 días, y al día 15 no quedan alertas de más de 14 | T-03, T-14, T-15 |
+| RF03 | Una persona frente a cada cámara, y un coche en la que lo permita, generan su alerta | T-04, T-05 |
+| RF04 | La imagen en vivo llega con ≤2 s de retraso en la LAN y por WireGuard | T-06, T-07 |
+| RF05 | El evento llega a `frigate/events` en <3 s y `frigate/available` pasa a `offline` al parar Fenrir | T-08, T-09 |
+| RNF01 | Se cumplen a la vez los tres límites de la tabla anterior | T-11, T-12 |
+| RNF02 | La iGPU decodifica el vídeo durante la grabación | T-10, T-24 |
+| RNF03 | Se cumplen los dos límites de la tabla anterior y el `tmpfs` se vacía tras exportar | T-17, T-18 |
+| SR01, SR02 | La UI exige login, el 5000 no responde y nada del NVR se alcanza desde las WAN | S-01 a S-04 |
+| SR03 | El escaneo de secretos del repo sale limpio | Gate 2 |
+| SR04 | Las cámaras no pueden salir a internet | S-05 |
+| SR05 | El digest desplegado es el registrado | S-08 |
+| SR06 | Los segmentos no tienen pista de audio | T-13 |
+
 **Enmienda 2026-09-05 (posterior al Gate 0).** RNF03 se añade tras detectar que el
-presupuesto de recursos solo cubría CPU. En un host compartido con el router, agotar la
+presupuesto de recursos solo cubría CPU. En un host compartido, agotar la
 memoria hace tanto daño como agotar la CPU, y no había requisito, ni SLO, ni prueba.
 No reabre el Gate 0: sus criterios (abuso, ASVS, threat assessment, clasificación) siguen
 satisfechos; esto los refuerza. El presupuesto concreto:
@@ -112,9 +146,9 @@ satisfechos; esto los refuerza. El presupuesto concreto:
 | Componente | Techo | Cómo se impone |
 |---|---|---|
 | Contenedor `fenrir-frigate` (incluye tmpfs y shm) | 3 GB | `mem_limit` en el compose |
-| **Total del proyecto** | **≤3 GB de los 8 GB** | Es su único contenedor: el broker es de la plataforma (ADR-0008) |
+| **Total del proyecto** | **≤3 GB de los 13,4 GB** | Es su único contenedor: el broker es de la plataforma (ADR-0008) |
 | `MemAvailable` del host en régimen normal | ≥4 GB | Alerta (fase 06) |
-| Swap atribuible al NVR | 0 en régimen normal | Alerta: swapear castiga al mismo HDD que graba |
+| Swap atribuible al NVR | 0 en régimen normal | Alerta: swapear degrada a todos los servicios del host |
 
 El límite del contenedor tiene que cubrir el `tmpfs` (techo 954 MiB) y el `shm` (128 MiB)
 además del RSS: en cgroup v2 esas páginas se cargan al cgroup del contenedor, no al host.
@@ -182,12 +216,12 @@ requirementDiagram
 flowchart LR
     WG([Cliente WireGuard]) -->|"UDP cifrado"| FW
     subgraph LAN [Trust boundary: LAN nftables]
-      FW[Appliance router] --> NVR[Frigate NVR]
+      FW[Appliance router] --> NVR[Frigate NVR en nidavellir]
       CAM1[C310 num 1] -->|"RTSP en claro"| NVR
       CAM2[C310 num 2] -->|"RTSP en claro"| NVR
       NVR -->|"eventos"| MQTT[(Broker de la plataforma)]
       MQTT --> NR[Node-RED]
-      NVR --> HDD[(Media HDD)]
+      NVR --> HDD[(Disco dedicado)]
     end
     CAM1 -.->|"TLS saliente, bloqueable"| CLOUD([Nube Tapo])
 ```
@@ -206,7 +240,7 @@ quadrantChart
     Camara comprometida pivote: [0.4, 0.7]
     Acceso UI no autorizado LAN: [0.35, 0.6]
     RTSP en claro sniffing LAN: [0.25, 0.45]
-    Saturacion CPU router: [0.6, 0.6]
+    Saturacion CPU del host: [0.6, 0.55]
 ```
 
 ## Métricas de éxito
@@ -214,7 +248,7 @@ Las del charter, más: evento visible en `frigate/events` <3 s tras la detecció
 purga verificada al alcanzar la retención.
 
 ## Dependencias y riesgos
-- Depende de: reservas DHCP en dnsmasq para las cámaras; Docker instalado; HDD con
-  ≥200 GB libres para media.
-- Riesgo abierto: rendimiento real del detector CPU en Ivy Bridge — medir en despliegue
-  y, si excede presupuesto, bajar fps de detección o planificar acelerador (ciclo 2).
+- Depende de: reservas DHCP en dnsmasq para las cámaras; un disco de 1 TB
+  dedicado en `nidavellir` (HIG-342); el túnel WireGuard de entrada para RF04 (HIG-362).
+- Riesgo abierto: rendimiento real del detector CPU en `nidavellir`. Se mide en la prueba de
+  carga (HIG-353); si excede RNF01 se aplican las palancas de ADR-0009.

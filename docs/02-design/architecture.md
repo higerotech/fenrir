@@ -1,13 +1,13 @@
 # Diseño del Sistema — NVR Doméstico Frigate
 
-* **Estado:** approved (Gate 1, 2026-08-30)
+* **Estado:** approved (Gate 1, 2026-08-30; enmendado 2026-12-27)
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design
-* **Versión:** 0.1.0
+* **Versión:** 0.2.0
 * **Gate:** 1
 * **Estilo arquitectónico:** Servicios COTS contenedorizados sobre host compartido (sin código propio)
-* **ADRs relacionadas:** ADR-0001, ADR-0002, ADR-0003, ADR-0008
+* **ADRs relacionadas:** ADR-0001, ADR-0003, ADR-0004, ADR-0008, ADR-0009
 
 ## Contextos acotados (DDD)
 | Bounded Context | Responsabilidad | Entidades núcleo |
@@ -19,17 +19,18 @@
 
 ```mermaid
 C4Container
-    title Contenedores — NVR sobre el appliance compartido
+    title Contenedores — NVR en el segundo host de la plataforma
 
     Person(jeremi, "Jeremi", "Admin y usuario")
     System_Ext(cam1, "Tapo C310 num 1", "RTSP 554 / ONVIF 2020")
     System_Ext(cam2, "Tapo C310 num 2", "RTSP 554 / ONVIF 2020")
     System_Ext(nodered, "Node-RED", "Automatizaciones IoT")
-    System_Ext(mosquitto, "Broker MQTT de la plataforma", "Mosquitto ya existente, otro proyecto (ADR-0008)")
+    System_Ext(mosquitto, "Broker MQTT de la plataforma", "Mosquitto ya existente en el appliance de red (ADR-0008)")
+    System_Ext(prom, "Prometheus de la plataforma", "En el appliance de red; recoge metricas y evalua alertas")
 
-    System_Boundary(host, "Appliance i3-3240 (Ubuntu 24.04, tambien router)") {
-        Container(frigate, "Frigate 0.17.2", "Docker, Python/ffmpeg, VAAPI i965", "NVR: go2rtc + detector CPU + grabador", $tags="owasp-a01")
-        ContainerDb(media, "Media store", "HDD SATA /srv/fenrir/media", "Segmentos, clips y snapshots (Confidencial)")
+    System_Boundary(host, "Nidavellir, Ryzen 3 2200G (Ubuntu 26.04, no enruta)") {
+        Container(frigate, "Frigate 0.17.2", "Docker, Python/ffmpeg, VAAPI radeonsi", "NVR: go2rtc + detector CPU + grabador", $tags="owasp-a01")
+        ContainerDb(media, "Media store", "Disco dedicado de 1 TB, /srv/fenrir/media", "Segmentos, clips y snapshots (Confidencial)")
         ContainerDb(cfgdb, "Config + SQLite", "/srv/fenrir/config", "config.yml, frigate.db, credenciales UI")
     }
 
@@ -39,11 +40,17 @@ C4Container
     Rel(frigate, cfgdb, "Lee config y persiste metadatos en", "ext4 local")
     Rel(frigate, mosquitto, "Publica eventos en", "MQTT 1883 auth")
     Rel(nodered, mosquitto, "Se suscribe a frigate/# en", "MQTT 1883 auth")
+    Rel(prom, frigate, "Recoge metricas de", "Via por definir en HIG-338")
     Rel(jeremi, frigate, "Usa UI autenticada de", "HTTPS 8971 / WebRTC 8555")
 
     UpdateElementStyle(frigate, $bgColor="#1168bd", $fontColor="#ffffff")
     UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
 ```
+
+**Frontera entre hosts.** El broker y Prometheus están en el appliance de red y Fenrir en
+`nidavellir`, así que ya no comparten red Docker como preveía ADR-0008. Los eventos MQTT y las
+métricas cruzan la LAN. Cómo lo hacen sin publicar el puerto 5000 sin autenticar se diseña en
+HIG-338, y hasta entonces no se despliega.
 
 Nota C4 Component: los internos de Frigate (go2rtc, detector, recorder) son COTS y su
 descomposición no aporta decisiones propias; se omite por la regla anti-ruido. El
@@ -110,7 +117,8 @@ erDiagram
 | Eventos | topic `frigate/events` | MQTT | usuario/clave del broker de la plataforma | Node-RED |
 | Disponibilidad | topic `frigate/available` | MQTT | ídem | Node-RED (watchdog) |
 
-Puerto 5000 (API interna sin auth): **no publicado** fuera del contenedor.
+Puerto 5000 (API interna sin auth): **no publicado** fuera del contenedor. Prometheus lo
+necesitaba por la red Docker compartida; la alternativa se decide en HIG-338.
 
 ## Patrones de seguridad seleccionados (por amenaza DREAD priorizada)
 | Amenaza | Patrón / Control | OWASP |

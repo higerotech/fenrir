@@ -4,8 +4,8 @@ Concentrador de videovigilancia local (DVR + monitoreo casi en tiempo real) sobr
 Documentación bajo metodología AI-DLC.
 
 > **Estado: sin desplegar.** Se retiró del appliance de red el 2026-09-11 por consumo de CPU. El
-> host nuevo está decidido en ADR-0009, pero la documentación de diseño y despliegue todavía
-> describe el appliance anterior (Ubuntu Server 24.04, i3-3240). Detalle en `CHANGELOG.md`.
+> diseño ya describe el host nuevo, `nidavellir` (ADR-0009). `deploy/` y el runbook todavía son los
+> del appliance y se adaptan en HIG-339. Detalle en `CHANGELOG.md`.
 
 **Fenrir** es el nombre del proyecto dentro de la plataforma doméstica, cuyos componentes
 siguen nomenclatura nórdica (`yggdrasil` la plataforma, `mimir` las métricas, `odin` los
@@ -36,7 +36,7 @@ que **ningún dato real del despliegue vive en él**:
 
 | Dato real | Dónde vive | Cómo aparece en el repo |
 |---|---|---|
-| IP LAN del appliance | `.env` (600, gitignored) | `${FRIGATE_LAN_IP}` |
+| IP LAN del host | `.env` (600, gitignored) | `${FRIGATE_LAN_IP}` |
 | IPs de las cámaras | `.env` | `{FRIGATE_CAM1_IP}`, `{FRIGATE_CAM2_IP}` |
 | MACs de las cámaras | dnsmasq del appliance | `<MAC-CAM-1>` |
 | Credenciales RTSP y MQTT | `.env` (gitignored) | `CAMBIAR` |

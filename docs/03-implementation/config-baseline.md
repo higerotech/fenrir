@@ -116,7 +116,7 @@ docker compose -f deploy/docker-compose.yml config >/dev/null && echo compose-ok
 # 2. Ningún puerto queda en 0.0.0.0 (T5) — revisar host_ip en el render
 docker compose -f deploy/docker-compose.yml config | grep -E 'host_ip|published'
 
-# 3. El YAML de Frigate parsea antes de tocar el appliance
+# 3. El YAML de Frigate parsea antes de tocar el host
 python -c "import yaml;yaml.safe_load(open('deploy/frigate/config.yml',encoding='utf-8'))"
 
 # 4. Los diagramas de la documentación siguen siendo válidos
@@ -164,7 +164,7 @@ Antes de cualquier subida de versión: leer las release notes del tag destino, h
 
 ## Riesgo abierto que entra al Gate 3
 
-El detector `cpu` es el único viable (OpenVINO exige Skylake o superior; el i3-3240 es Ivy
-Bridge). Su coste real es desconocido hasta medirlo. La señal temprana de saturación es
-`frigate_skipped_fps > 0`: significa que el detector no da abasto y se están descartando
-frames. Se mide en el Gate 3 y decide si ADR-0002 se acepta o se reabre.
+El detector es `cpu`, por decisión de ADR-0009. En el appliance dejaba sin analizar entre el 10 y
+el 11 % de los frames; su coste en `nidavellir` es desconocido hasta medirlo. La señal temprana de
+saturación es `frigate_skipped_fps`. Se mide en el Gate 3 contra RNF01 y decide si ADR-0009 se
+mantiene o se pasa a su plan B.

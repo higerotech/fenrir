@@ -1,6 +1,7 @@
 # ADR-0007: Cámaras temporalmente fuera del trust boundary LAN
 
-* **Estado:** accepted (temporal, con fecha de caducidad) — 2026-09-09
+* **Estado:** accepted (temporal), **en retirada** desde el 2026-12-27. Los pasos de la condición de
+  salida se completan y verifican en HIG-341 y HIG-351, antes del despliegue.
 * **Fecha:** 2026-09-09
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design

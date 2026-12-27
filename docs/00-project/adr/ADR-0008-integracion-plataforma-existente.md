@@ -1,6 +1,8 @@
 # ADR-0008: El NVR se integra en la plataforma del host en vez de traer sus propias piezas
 
-* **Estado:** accepted
+* **Estado:** accepted. **Nota 2026-12-27:** con ADR-0009 Fenrir y el broker quedan en hosts
+  distintos y no comparten red Docker. Se mantiene la decisión de no duplicar piezas; el apartado
+  **Red** se rediseña en HIG-338.
 * **Fecha:** 2026-09-09
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design

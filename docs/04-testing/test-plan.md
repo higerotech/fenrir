@@ -6,7 +6,7 @@
 * **Fase AI-DLC:** 04-testing
 * **Versión:** 0.4.0
 * **Gate:** 3
-* **Alcance de prueba:** sistema desplegado en el appliance (no hay unidades que probar)
+* **Alcance de prueba:** sistema desplegado en `nidavellir` (no hay unidades que probar)
 * **Requisitos cubiertos:** RF01–RF05, RNF01–RNF03, SR01–SR06, abusos A1–A6, ADR-0006
 
 ## Estrategia
@@ -17,7 +17,7 @@ se reordenan de abajo arriba así:
 
 | Nivel | Qué prueba | Cuándo | Automatizable |
 |---|---|---|---|
-| L0 Config | El compose y el YAML son válidos y coherentes | Antes de tocar el appliance | Sí (§Validación de la fase 03) |
+| L0 Config | El compose y el YAML son válidos y coherentes | Antes de tocar el host | Sí (§Validación de la fase 03) |
 | L1 Servicios | Contenedores arriba, se ven entre sí, MQTT autentica | Tras `up -d` | Parcial |
 | L2 Aceptación | Cada RF hace lo que el PRD promete | Runbook §7 | No (requiere ojo humano y caminar) |
 | L3 Seguridad | Los abusos A1–A6 fallan como deben | Tras el endurecimiento §8 | Parcial (nmap, ss) |
@@ -37,9 +37,9 @@ C4Container
     System_Ext(externo, "Punto de vista externo", "Datos moviles, fuera de la WAN", $tags="external")
     System_Ext(mosq, "Broker MQTT de la plataforma", "Ya existente, ADR-0008. L1 L2 auth, ACL y eventos")
 
-    Container_Boundary(scope, "Frontera bajo prueba (appliance)") {
+    Container_Boundary(scope, "Frontera bajo prueba (nidavellir)") {
         Container(frigate, "Frigate 0.17.2", "Docker", "L1 L2 L4 vivo grabacion deteccion metricas", $tags="owasp-a01")
-        ContainerDb(media, "Media store", "HDD ext4", "L4 crecimiento purga y watermark")
+        ContainerDb(media, "Media store", "Disco dedicado de 1 TB", "L4 crecimiento purga y watermark")
     }
 
     Rel(tester, frigate, "Ejecuta L2 contra la UI de", "HTTPS 8971")
@@ -86,7 +86,7 @@ requirementDiagram
     }
     requirement RNF01 {
       id: RNF01
-      text: CPU sostenida bajo el 50 por ciento
+      text: CPU acotada y frames analizados
       risk: high
       verifymethod: analysis
     }
@@ -158,9 +158,9 @@ la última columna. Un caso sin evidencia **no cuenta como aprobado**.
 | T-07 | RF04 | Repetir T-06 por WireGuard desde datos móviles | ≤2 s y el modo negociado es WebRTC, no MSE | |
 | T-08 | RF05 | `mosquitto_sub -u <usuario-lector> -t 'frigate/#' -v` mientras se dispara T-04 | Llega `frigate/events` con el objeto, retraso <3 s | |
 | T-09 | RF05 | Detener el contenedor `fenrir-frigate` con el `sub` abierto | `frigate/available` pasa a `offline` por LWT | |
-| T-10 | RNF02 | `sudo intel_gpu_top` durante la grabación | Video engine >0 %: decodifica la iGPU, no la CPU | |
-| T-11 | RNF01 | 15 min con detección activa. Consultar en Prometheus la CPU **del host** y la de Frigate | CPU sostenida <50 %. Las dos series permiten **atribuir**: si el host sube y Frigate no, el NVR no es la causa | |
-| T-12 | RNF01 | Métrica `frigate_skipped_fps` durante T-11 | **0**. Si es >0 el detector no da abasto: canario de T2 | |
+| T-10 | RNF02 | Uso del motor de vídeo de la iGPU AMD durante la grabación (herramienta por fijar en HIG-342) | Uso >0 %: decodifica la iGPU, no la CPU | |
+| T-11 | RNF01 | 15 min con detección activa para la CPU del contenedor, y 24 h para la del host. Consultar las dos series en Prometheus | Contenedor ≤1,4 núcleos y host ≤50 %. Las dos series permiten **atribuir**: si el host sube y Frigate no, el NVR no es la causa | |
+| T-12 | RNF01 | Frames sin analizar en cada cámara durante los 15 min de T-11 | ≤1 % en cada una. Por encima, el detector no da abasto: canario de T2 | |
 | T-13 | SR06 | `ffprobe -show_streams -select_streams a` sobre un segmento nuevo | Cero streams de audio | |
 | T-14 | RF02 | Al día 6: buscar el segmento continuo más antiguo | Nada anterior a 5 días, el disco no crece sin límite | |
 | T-15 | RF02 | Al día 15: revisar alertas y snapshots antiguos | Nada anterior a 14 días | |
@@ -168,14 +168,14 @@ la última columna. Un caso sin evidencia **no cuenta como aprobado**.
 | T-17 | RNF03 | Durante los 15 min de T-11: `frigate_mem_usage_percent` y `node_memory_MemAvailable_bytes` en Prometheus | Frigate <80 % de sus 3 GB; `MemAvailable` ≥4 GB; swap en 0. Con historial, no una foto | |
 | T-18 | RNF03 | Tras T-16 (exportar un clip largo): `docker exec fenrir-frigate df -h /tmp/cache` | El `tmpfs` se drena tras el export y no queda ocupado | |
 | T-23 | ADR-0008 | Tras dar de alta al usuario `frigate`, comprobar que **los clientes MQTT que ya existían siguen conectando** | Ninguno pierde acceso. `mosquitto_passwd -c` habría borrado el fichero entero, y este caso es el que lo detecta |
-| T-24 | ADR-0008 | `docker exec fenrir-frigate ffmpeg -hwaccel vaapi -hwaccel_device /dev/dri/renderD128 -i ... -f null -` y `intel_gpu_top` durante la grabación | Sin *permission denied*. Sin `group_add`, VAAPI falla y Frigate cae a CPU sin decirlo claramente |
+| T-24 | ADR-0008 | `docker exec fenrir-frigate ffmpeg -hwaccel vaapi -hwaccel_device /dev/dri/renderD128 -i ... -f null -` y uso de la iGPU durante la grabación | Sin *permission denied*. Sin `group_add`, VAAPI falla y Frigate cae a CPU sin decirlo claramente |
 | T-25 | ADR-0008 | En Prometheus: `up{job="fenrir"}` y una consulta a `frigate_camera_fps` | El target aparece *up* y las métricas llegan, **sin haber publicado el 5000** |
 | T-26 | ADR-0008 | `up{job="jord"}` y `node_memory_MemAvailable_bytes` | node_exporter responde y las métricas de host llegan |
-| T-27 | T1 | Comparar `frigate_storage_used_bytes/total` con `node_filesystem_avail_bytes{mountpoint="/"}` | **Deben coincidir**: no hay volumen dedicado, así que miran el mismo sistema de ficheros. Si discrepan, algo está montado distinto de lo que la documentación asume |
+| T-27 | T1 | Comparar `frigate_storage_used_bytes/total` con la métrica de host del disco montado en `/srv/fenrir`. Después, arrancar con el disco desmontado | **Las dos deben coincidir** y ser las del disco de 1 TB, no las de la raíz. Sin el disco montado, Fenrir no arranca |
 | T-19 | ADR-0006 | Lanzar la tarea del NAS; luego **restaurar** un archivo cualquiera desde el NAS y reproducirlo | El respaldo completa, y el archivo restaurado se reproduce. Un respaldo nunca restaurado no es un respaldo | |
-| T-20 | ADR-0006 | Apagar el NAS y dejar el NVR 30 min | Grabación, vivo y eventos siguen sin inmutarse: el appliance no monta nada del NAS | |
-| T-21 | ADR-0007 | `ip route get <ip-cam>` antes y después de forzar un failover dual-WAN | La ruta no cambia de interfaz. Es una ruta conectada, así que se espera que pase: el caso existe para **confirmar la premisa**, no para validar una regla | |
-| T-22 | ADR-0007 | Dejar el NVR 24 h y revisar reconexiones RTSP en el log | Las cámaras van por Wi-Fi y por WAN: contar las caídas para saber si el watchdog basta o hay que ajustar `frigate/available` | |
+| T-20 | ADR-0006 | Apagar el NAS y dejar el NVR 30 min | Grabación, vivo y eventos siguen sin inmutarse: el host no monta nada del NAS | |
+| T-21 | ADR-0009 | `ip route get <ip-cam>` desde `nidavellir`, y reiniciar el appliance con el vídeo en marcha | Las cámaras se alcanzan directamente por la LAN y la grabación no se corta mientras el appliance reinicia | |
+| T-22 | RF01 | Dejar el NVR 24 h y revisar reconexiones RTSP en el log | Las cámaras van por Wi-Fi: contar las caídas para saber si el watchdog basta o hay que ajustar `frigate/available` | |
 
 ## Pruebas de seguridad (equivalente DAST) — los abusos del PRD como casos
 
@@ -185,9 +185,9 @@ la última columna. Un caso sin evidencia **no cuenta como aprobado**.
 | S-02 | A1 / T6 | `curl -s http://IP-LAN:5000/api/config` desde la LAN | Conexión rechazada: el puerto no está publicado |
 | S-03 | A2 / T5 | `sudo ss -lntup` filtrando los puertos del proyecto | Ninguna línea con `0.0.0.0` ni `*` |
 | S-04 | A2 / T5 | Desde datos móviles: `nmap -Pn <IP-WAN> -p 8971,8554,8555,1883` | Los cuatro `filtered`, repitiendo por cada WAN |
-| S-11 | ADR-0007 | Desde un equipo del segmento de las cámaras, intentar alcanzar la LAN del appliance y la UI del NVR | Todo rechazado por el `default drop` de entrada WAN. Confirma que el NVR sigue siendo solo cliente saliente y que SR02 se mantiene |
+| S-11 | T4 | Simulando la IP de una cámara, intentar alcanzar otros equipos de la LAN | Bloqueado, o riesgo aceptado por escrito según lo que decida HIG-351 |
 | S-05 | A3 | Desde una cámara, o simulando su IP, intentar salir a internet | Bloqueado por la regla de egress |
-| S-06 | A4 / T1→T7 | Rellenar `/srv/fenrir` hasta el 92 % con `fallocate` y esperar. Vigilar a la vez `docker exec fenrir-frigate df -h /tmp/cache` y `free -h` | Salta la alerta de watermark; el router no se degrada; **y el `tmpfs` no arrastra la memoria del host**: si Frigate muere, lo hace por su `mem_limit` y no se lleva a `dnsmasq`. **Borrar el archivo al terminar** |
+| S-06 | A4 / T1→T7 | Rellenar `/srv/fenrir` hasta el 92 % con `fallocate` y esperar. Vigilar a la vez `docker exec fenrir-frigate df -h /tmp/cache` y `free -h` | Salta la alerta de watermark; los demás servicios del host no se degradan; **y el `tmpfs` no arrastra la memoria del host**: si Frigate muere, lo hace por su `mem_limit` y no se lleva a otro servicio. **Borrar el archivo al terminar** |
 | S-07 | A5 | `mosquitto_sub -t '#'` sin credenciales contra el broker existente | Rechazado por `allow_anonymous false` |
 | S-12 | ADR-0008 | Con las credenciales de `frigate`, intentar publicar y suscribirse **fuera** de `frigate/#` | Rechazado por el `acl_file`: el usuario del NVR no ve el resto del tráfico del hogar |
 | S-08 | SR05 | `docker image inspect` del digest desplegado contra el registrado en la fase 03 | Coinciden |
@@ -219,7 +219,7 @@ justo lo que se quería conservar. Se verifican por observación en T-15.
 
 ## Criterio de salida del Gate 3
 
-Todos los T-xx y S-xx con evidencia anotada, T-12 en cero, y T-11 y T-17 dentro de sus
-presupuestos (CPU y memoria).
+Todos los T-xx y S-xx con evidencia anotada, y T-11, T-12 y T-17 dentro de RNF01 y RNF03.
 Si T-11 o T-12 fallan **no se fuerza el gate**: se aplica la palanca prevista (bajar
-`detect.fps` a 4, luego `cpuset`) y se vuelve a medir. Si aun así falla, se reabre ADR-0002.
+`detect.fps` a 4, luego menos objetos, luego `cpuset`) y se vuelve a medir. Si aun así falla, se
+revoca ADR-0009 y se pasa a su plan B.

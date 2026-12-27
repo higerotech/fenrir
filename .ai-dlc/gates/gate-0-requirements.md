@@ -21,3 +21,7 @@
 
 Evidencia: journey + requirementDiagram + DFD/quadrant en el PRD.
 **Aprobado 2026-08-30.** Cortado `[Unreleased]` → `0.1.0`; PRD en `approved`.
+
+**Enmienda 2026-12-27 (HIG-337).** Cambian el host, RNF01 y RNF03, que pasan a tener una sola
+definición en el PRD, y se añaden criterios de aceptación por requisito. El alcance no cambia.
+La aprueba Jeremi al fusionar su PR.
