@@ -123,6 +123,10 @@ python -c "import yaml;yaml.safe_load(open('deploy/frigate/config.yml',encoding=
 python ~/.claude/skills/ai-dlc/scripts/validate_mermaid.py docs
 ```
 
+**Validación con el propio Frigate** (hecha el 2026-12-27 con la imagen 0.17.2, sin cámaras): la configuración
+es válida, arranca sin modo seguro y publica en un broker con TLS y cuenta de solo escritura. El comando está en
+el Paso 4 del runbook; hay que leer su texto, porque su código de salida es 0 aunque falle.
+
 El arranque real es la validación definitiva: Frigate rechaza un config inválido y lo dice
 en el log. `docker compose logs fenrir | grep -i "validation"` debe salir vacío.
 

@@ -3,13 +3,13 @@ name: fenrir
 
 # T5 — Docker publica vía DNAT en PREROUTING y NO atraviesa la cadena `input` de nftables:
 # un default-drop en input NO protege un puerto publicado. Por eso el bind es explícito a
-# ${FRIGATE_LAN_IP} en lugar de 0.0.0.0. Las reglas de DOCKER-USER (runbook §8) quedan como
-# segunda barrera, no como única.
+# ${FRIGATE_LAN_IP} en lugar de 0.0.0.0. nidavellir no tiene interfaz WAN: está detrás del
+# appliance, que es la otra barrera (runbook §8).
 x-logging: &logging
   logging:
     driver: json-file
     options:
-      max-size: "10m"        # T1 — json-file no rota por defecto: logs ilimitados llenan el HDD
+      max-size: "10m"        # T1 — json-file no rota por defecto: logs ilimitados llenan el disco del sistema
       max-file: "3"
 
 services:
@@ -20,12 +20,13 @@ services:
     stop_grace_period: 30s
     # RNF03 — el limite debe cubrir tmpfs (954 MiB) + shm (128 MiB) + procesos: en cgroup v2
     # esas paginas se cargan al contenedor. Sin limite, el OOM killer del kernel elige
-    # victima por heuristica y puede llevarse dnsmasq (DNS/DHCP de la casa) en vez de Frigate.
+    # victima por heuristica y puede llevarse otro servicio del host en vez de Frigate.
     mem_limit: 3g
+    cpus: 2.0                        # ADR-0009: la mitad de la maquina, aunque Frigate se desboque
     shm_size: "128mb"                # 53,7 MB necesarios a 640x360 x2 + logs; holgura x2,4
     <<: *logging
     devices:
-      - /dev/dri/renderD128:/dev/dri/renderD128   # VAAPI (Intel HD 2500)
+      - /dev/dri/renderD128:/dev/dri/renderD128   # VAAPI (iGPU Vega del Ryzen 3 2200G)
     # Mapear el dispositivo NO da pertenencia al grupo dentro del contenedor: renderD128 es
     # root:render y sin esto ffmpeg falla con permission denied y Frigate cae a decodificar
     # por CPU sin decirlo claramente. El GID es del host: `getent group render`.
@@ -33,41 +34,43 @@ services:
       - "${RENDER_GID}"
     volumes:
       - /etc/localtime:/etc/localtime:ro
-      - /srv/fenrir/config:/config
-      - /srv/fenrir/media:/media/frigate
-      - type: tmpfs                  # caché de segmentos en RAM, protege el HDD
+      # /srv/fenrir es el punto de montaje del disco dedicado (ADR-0009). Con create_host_path en
+      # false, si el disco no esta montado estas rutas no existen y Docker se niega a arrancar, en
+      # vez de crearlas en la raiz y grabar ahi hasta llenarla (T1).
+      - type: bind
+        source: /srv/fenrir/config
+        target: /config
+        bind: {create_host_path: false}
+      - type: bind
+        source: /srv/fenrir/media
+        target: /media/frigate
+        bind: {create_host_path: false}
+      - type: tmpfs                  # caché de segmentos en RAM, ahorra escrituras al disco
         target: /tmp/cache
         tmpfs:
           size: 1000000000
     ports:
       - "${FRIGATE_LAN_IP}:8971:8971"        # UI + API autenticada
-      - "${FRIGATE_LAN_IP}:8554:8554"        # go2rtc restream RTSP
       - "${FRIGATE_LAN_IP}:8555:8555/tcp"    # WebRTC
       - "${FRIGATE_LAN_IP}:8555:8555/udp"
-      # Puerto 5000 (API sin auth) deliberadamente NO publicado (T6). Prometheus lo alcanza
-      # por la red `iot`, que es justo el motivo de no tener que publicarlo.
+      # NO publicados a proposito, porque ninguno de los dos pide contrasena:
+      #   5000: la API completa (T6). Las metricas las lee un recolector desde dentro (ADR-0010).
+      #   8554: el restream RTSP, o sea, el video. Frigate lo usa en 127.0.0.1, dentro.
     # Toda variable {FRIGATE_*} que use config.yml TIENE que aparecer aqui: Frigate solo
     # sustituye las que ve en su entorno, y si falta una aborta con KeyError al arrancar.
     #   comprobar: grep -oE '\{FRIGATE_[A-Z0-9_]+\}' frigate/config.yml | sort -u
     environment:
-      LIBVA_DRIVER_NAME: i965        # driver correcto para Ivy Bridge (2.ª-6.ª gen)
-      FRIGATE_RTSP_USER: ${FRIGATE_RTSP_USER}
-      FRIGATE_RTSP_PASSWORD: ${FRIGATE_RTSP_PASSWORD}
-      FRIGATE_MQTT_HOST: ${FRIGATE_MQTT_HOST}    # broker existente del host (ADR-0008)
+      LIBVA_DRIVER_NAME: radeonsi    # driver VAAPI de las GPU AMD
+      FRIGATE_CAM1_USER: ${FRIGATE_CAM1_USER}    # una cuenta por camara (ADR-0007)
+      FRIGATE_CAM1_PASSWORD: ${FRIGATE_CAM1_PASSWORD}
+      FRIGATE_CAM2_USER: ${FRIGATE_CAM2_USER}
+      FRIGATE_CAM2_PASSWORD: ${FRIGATE_CAM2_PASSWORD}
+      FRIGATE_MQTT_HOST: ${FRIGATE_MQTT_HOST}    # broker de la plataforma, por la LAN (ADR-0010)
       FRIGATE_MQTT_USER: ${FRIGATE_MQTT_USER}
       FRIGATE_MQTT_PASSWORD: ${FRIGATE_MQTT_PASSWORD}
       FRIGATE_LAN_IP: ${FRIGATE_LAN_IP}      # usado por go2rtc.webrtc.candidates (RF04)
       FRIGATE_CAM1_IP: ${FRIGATE_CAM1_IP}    # las IPs reales viven solo en .env (repo publico)
       FRIGATE_CAM2_IP: ${FRIGATE_CAM2_IP}
-    networks:
-      - iot
 
-# ADR-0008: el NVR no trae broker propio. Se une a la red del stack ya desplegado en el
-# host, donde viven el broker MQTT, Node-RED, Prometheus y Alertmanager. Consecuencias:
-#   - No hay colisión en 1883: ese puerto ya lo sirve el broker existente.
-#   - Ni 1883 ni 5000 se publican en ningún sitio. Prometheus raspa `fenrir:5000` por la
-#     red interna, así que T6 queda intacto en vez de mitigado a medias.
-networks:
-  iot:
-    external: true
-    name: ${IOT_NETWORK}
+# Sin red externa: usa la red propia del proyecto. El broker y Prometheus estan en el otro host
+# (ADR-0010): los eventos salen por la LAN con TLS y las metricas, por un fichero.
