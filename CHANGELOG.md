@@ -11,6 +11,14 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
 
 ## [Unreleased]
 
+### Host nuevo decidido (2026-12-27)
+
+- **ADR-0009 sustituye a ADR-0002:** Fenrir irá en el segundo host de la plataforma, con detector
+  por CPU y sin comprar hardware. Fija un presupuesto medible, un tope de CPU para el contenedor y
+  la condición para pasar a un mini-PC o a un acelerador.
+- Charter, PRD, arquitectura, threat model, plan de pruebas y observabilidad todavía describen el
+  appliance y citan ADR-0002. Se enmiendan en HIG-337.
+
 ### Retirado del appliance (2026-09-11)
 
 **Fenrir no está desplegado en ningún host.** Se desmontó del appliance por CPU. Las entradas
@@ -31,7 +39,7 @@ de esta sección con fecha del 2026-09-09 describen una instalación que ya no e
   directorios de Fenrir.
 
 No consta que antes se probaran las palancas que ADR-0002 pedía agotar (`detect.fps` a 4,
-`cpuset`, menos objetos rastreados). El placement nuevo se decide en HIG-335.
+`cpuset`, menos objetos rastreados). El placement nuevo está en ADR-0009.
 
 ### Observabilidad instalada (2026-09-09 18:21)
 
