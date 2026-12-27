@@ -1,5 +1,8 @@
 # Observabilidad del NVR (ADR-0008)
 
+> **No instalada desde el 2026-09-11.** Se retiró de la plataforma junto con el despliegue (ver
+> `CHANGELOG.md`). Estos ficheros siguen siendo la especificación para el próximo.
+
 Estos ficheros son la **especificación** de la observabilidad del NVR. Se instalan en el
 proyecto que gobierna Prometheus, no en este repositorio.
 

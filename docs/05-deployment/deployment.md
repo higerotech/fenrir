@@ -2,6 +2,8 @@
 
 * **Estado:** ready — Gates 0 y 1 aprobados 2026-08-30; **ejecutable**. Pasa a `approved`
   al cerrar el Gate 4 con las desviaciones reales anotadas.
+* **Aviso (2026-09-11):** el despliegue que siguió este runbook se desmontó. No ejecutarlo tal
+  cual: describe el appliance anterior y hay que adaptarlo al host nuevo.
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 05-deployment
