@@ -44,7 +44,7 @@ C4Container
 
     Rel(tester, frigate, "Ejecuta L2 contra la UI de", "HTTPS 8971")
     Rel(cam, frigate, "Alimenta los casos con video real", "RTSP 554")
-    Rel(frigate, mosq, "Se verifica el evento publicado en", "MQTT 1883")
+    Rel(frigate, mosq, "Se verifica el evento publicado en", "MQTT sobre TLS 8883")
     Rel(frigate, media, "Se mide crecimiento y purga en", "df y find")
     Rel(externo, frigate, "Debe fallar el alcance a", "nmap L3")
 
@@ -184,12 +184,13 @@ la última columna. Un caso sin evidencia **no cuenta como aprobado**.
 | S-01 | A1 acceso UI | Abrir `https://IP:8971` sin sesión desde otro equipo de la LAN | Pide login, y una credencial inválida no entra |
 | S-02 | A1 / T6 | `curl -s http://IP-LAN:5000/api/config` desde la LAN | Conexión rechazada: el puerto no está publicado |
 | S-03 | A2 / T5 | `sudo ss -lntup` filtrando los puertos del proyecto | Ninguna línea con `0.0.0.0` ni `*` |
-| S-04 | A2 / T5 | Desde datos móviles: `nmap -Pn <IP-WAN> -p 8971,8554,8555,1883` | Los cuatro `filtered`, repitiendo por cada WAN |
+| S-04 | A2 / T5 | Desde datos móviles: `nmap -Pn <IP-WAN> -p 8971,8554,8555,1883,8883` | Los cinco `filtered`, repitiendo por cada WAN |
 | S-11 | T4 | Simulando la IP de una cámara, intentar alcanzar otros equipos de la LAN | Bloqueado, o riesgo aceptado por escrito según lo que decida HIG-351 |
 | S-05 | A3 | Desde una cámara, o simulando su IP, intentar salir a internet | Bloqueado por la regla de egress |
 | S-06 | A4 / T1→T7 | Rellenar `/srv/fenrir` hasta el 92 % con `fallocate` y esperar. Vigilar a la vez `docker exec fenrir-frigate df -h /tmp/cache` y `free -h` | Salta la alerta de watermark; los demás servicios del host no se degradan; **y el `tmpfs` no arrastra la memoria del host**: si Frigate muere, lo hace por su `mem_limit` y no se lleva a otro servicio. **Borrar el archivo al terminar** |
 | S-07 | A5 | `mosquitto_sub -t '#'` sin credenciales contra el broker existente | Rechazado por `allow_anonymous false` |
-| S-12 | ADR-0008 | Con las credenciales de `frigate`, intentar publicar y suscribirse **fuera** de `frigate/#` | Rechazado por el `acl_file`: el usuario del NVR no ve el resto del tráfico del hogar |
+| S-12 | ADR-0008, ADR-0010 | Con las credenciales de `frigate`: publicar fuera de `frigate/#`, suscribirse a cualquier tópico, y publicar `OFF` en `frigate/<camara>/recordings/set` | Lo primero se rechaza, no recibe ningún mensaje y la cámara **sigue grabando** |
+| S-13 | T9, ADR-0010 | Pedir `fenrir.prom` desde un equipo de la LAN que no sea el appliance; buscar en el fichero `rtsp://` y `cmdline`; con `frigate/#` abierto en Nornas, disparar T-04 | Sin respuesta; cero coincidencias; ningún tópico `snapshot` |
 | S-08 | SR05 | `docker image inspect` del digest desplegado contra el registrado en la fase 03 | Coinciden |
 | S-10 | T8 | Desde la cuenta `nvrbackup` por SSH: intentar escribir, borrar o salir del árbol `/srv/fenrir` | Todo rechazado: la clave está restringida por `command=` a rsync de solo lectura |
 | S-09 | A1 | Diez intentos de login fallidos seguidos | Quedan registrados y son revisables en el log (A09) |

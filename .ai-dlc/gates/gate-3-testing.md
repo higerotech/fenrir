@@ -10,7 +10,7 @@
 - [ ] Escenarios de abuso A1–A6 del PRD probados uno a uno, no solo documentados
 - [ ] Transiciones del `stateDiagram` del Segmento verificadas, incluida **purga por retención**
       (requiere esperar al día 6 / día 15, o forzar con relojes de prueba)
-- [ ] Equivalente DAST: `nmap -Pn <IP-WAN> -p 8971,8554,8555,1883` desde fuera → todo filtrado
+- [ ] Equivalente DAST: `nmap -Pn <IP-WAN> -p 8971,8554,8555,1883,8883` desde fuera → todo filtrado
 - [ ] Rendimiento dentro de SLO: RNF01 (T-11/T-12), latencia de vivo ≤2 s (LAN y WireGuard),
       evento en `frigate/events` <3 s tras la detección
 - [ ] Memoria dentro de RNF03 (T-17/T-18): Frigate <80 % de su límite, host con ≥4 GB
