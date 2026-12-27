@@ -16,3 +16,13 @@
       Paso 0 del runbook y contra el crecimiento real a 24 h (T-14 / T-15)
 
 **Aprobado 2026-08-30.** Cortado → `0.2.0`.
+
+**Enmienda 2026-12-27 (HIG-337).** ADR-0009 sustituye a ADR-0002; la retención vigente es de 5 días
+(ADR-0004 1.2.0); arquitectura y threat model describen `nidavellir`. La aprueba Jeremi al fusionar
+su PR. Queda abierto:
+
+- [ ] Diseño de la integración entre hosts: MQTT y métricas (HIG-338, T9)
+
+**Esquema AI-DLC.** Fenrir termina el MVP con estos checklists y no migra a `.ai-dlc/state.yaml`
+ahora: migrar no acerca el despliegue y obligaría a rehacer documentos ya aprobados. Se revisa al
+abrir el ciclo 2.

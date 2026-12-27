@@ -4,7 +4,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 00-project
-* **Versión:** 0.1.0
+* **Versión:** 0.2.0
 * **Owner de datos (DPO):** Jeremi (uso doméstico personal)
 * **Regulación aplicable:** Uso personal en EE. UU. (Florida). Video en propiedad privada: lícito.
   **Audio: FL Stat. §934.03 exige consentimiento de todas las partes → audio deshabilitado por defecto.**
@@ -12,7 +12,7 @@
 
 | Dato | Clasificación | Regulación | Cifrado en reposo | Cifrado en tránsito | Retención |
 |---|---|---|---|---|---|
-| Video grabado (segmentos, clips) | Confidencial | Privacidad doméstica | No (HDD local, acceso físico controlado) | Parcial: RTSP en claro (LAN); WireGuard al acceder remoto | 5 días continuo / 14 días alertas |
+| Video grabado (segmentos, clips) | Confidencial | Privacidad doméstica | No (disco local dedicado, acceso físico controlado) | Parcial: RTSP en claro (LAN); WireGuard al acceder remoto | 5 días continuo / 14 días alertas |
 | **Copia de respaldo en el NAS** (alertas, snapshots, exportados y `config/`) | Confidencial | — | No (depende del NAS) | SSH (el NAS tira; ver ADR-0006) | Igual o mayor que el origen: la define el NAS |
 | Snapshots de eventos | Confidencial | — | No | HTTPS-LAN / WireGuard | 14 días |
 | Audio | Restringido | FL §934.03 (dos partes) | — | — | **No se captura (deshabilitado)** |

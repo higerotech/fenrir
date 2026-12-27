@@ -16,8 +16,20 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
 - **ADR-0009 sustituye a ADR-0002:** Fenrir irá en el segundo host de la plataforma, con detector
   por CPU y sin comprar hardware. Fija un presupuesto medible, un tope de CPU para el contenedor y
   la condición para pasar a un mini-PC o a un acelerador.
-- Charter, PRD, arquitectura, threat model, plan de pruebas y observabilidad todavía describen el
-  appliance y citan ADR-0002. Se enmiendan en HIG-337.
+
+### Diseño enmendado para el host nuevo (2026-12-27)
+
+- **Host:** charter, PRD, arquitectura, threat model, plan de pruebas y observabilidad describen
+  `nidavellir` en lugar del appliance. `deploy/` y el runbook se adaptan en HIG-339.
+- **RNF01 y RNF03 tienen una sola definición**, en el PRD, con límite, ventana y fuente. Antes RNF01
+  tenía tres. Cada requisito del MVP tiene ahora su criterio de aceptación y su prueba.
+- **ADR-0009 pasa a 1.1.0:** las grabaciones van a un disco dedicado de 1 TB, no al NVMe.
+- **Cámaras:** pasan a la LAN, como preveía el diseño. ADR-0007 se retira al completar HIG-351, que es
+  requisito previo al despliegue.
+- **Threat model:** bajan T1 (7.6 → 6.2), T2 (7.2 → 6.6) y T7 (5.4 → 4.6), porque el host ya no es el
+  router y el disco es dedicado. T4 se puntúa con y sin su control. Nueva T9: eventos y
+  métricas cruzan la LAN entre hosts.
+- **Pendiente:** la integración entre hosts (HIG-338) y los umbrales de las alertas (HIG-345, HIG-355).
 
 ### Documentación sin contradicciones (2026-12-27)
 
@@ -30,7 +42,6 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
   especificado, no como desplegado.
 - **Resolución y nombres:** stream1 es 2304×1296; se corrigen `fenrir-rules.yml`, el servicio `fenrir`
   y el usuario lector de MQTT. El README de Prometheus dice cómo recuperar el dashboard retirado.
-- Lo que depende del host nuevo sigue pendiente en HIG-337.
 
 ### Retirado del appliance (2026-09-11)
 

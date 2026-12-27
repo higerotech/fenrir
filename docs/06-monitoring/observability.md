@@ -8,7 +8,7 @@
 * **Gate:** 5
 * **SLOs (ref):** métricas de éxito del charter y del PRD
 * **On-call:** Jeremi (único operador; sin rotación)
-* **ADRs relacionadas:** ADR-0002 (condición de reapertura), ADR-0008 (stack de observabilidad;
+* **ADRs relacionadas:** ADR-0009 (condición de revocación), ADR-0008 (stack de observabilidad;
   supersede a ADR-0005)
 
 ## Principio: monitorizar lo que ya decidimos que importa
@@ -17,14 +17,14 @@ No se inventan métricas nuevas. Cada SLI de esta fase existe porque ya había u
 comprometido en el charter o una amenaza priorizada en el threat model. Si una métrica no
 traza a ninguna de las dos cosas, no se recolecta.
 
-Frigate 0.17 expone Prometheus en `/api/metrics`, y el host **ya ejecuta Prometheus, Grafana
-y Alertmanager** (ADR-0008). Así que casi todos los SLIs salen de una sola fuente sin
+Frigate 0.17 expone Prometheus en `/api/metrics`, y la plataforma **ya ejecuta Prometheus,
+Grafana y Alertmanager** en el appliance de red (ADR-0008). Así que casi todos los SLIs salen de una sola fuente sin
 instrumentación propia y sin desplegar nada nuevo: la especificación del job y de las reglas
 está en `deploy/prometheus/`, y se instala en el proyecto que gobierna Prometheus.
 
 Las métricas de host las aportará `node_exporter` (`deploy/prometheus/node-exporter.compose.yml`),
 especificado pero **nunca instalado**. Hace falta porque las dos preguntas que deciden si se sostiene —¿la CPU
-sostenida degrada el enrutamiento (RNF01, ADR-0002)? ¿queda `MemAvailable` sobre 4 GB
+degrada a los demás servicios (RNF01, ADR-0009)? ¿queda `MemAvailable` sobre 4 GB
 (RNF03)?— **no se pueden responder desde Frigate**, que solo expone su propio proceso.
 
 > Lo que sigue sin fuente de métrica: la **frescura del respaldo** al NAS (ADR-0006), cuyo
@@ -42,9 +42,9 @@ sostenida degrada el enrutamiento (RNF01, ADR-0002)? ¿queda `MemAvailable` sobr
 | SLI | Fuente | SLO | Origen | Estado |
 |---|---|---|---|---|
 | Latencia de vista en vivo | Cronometrado (T-06/T-07) | ≤2 s en LAN y por WireGuard | Charter, RF04 | Fijo |
-| CPU sostenida del NVR | `frigate_cpu_usage_percent` | <50 % sostenido | Charter, RNF01, T2 | **Provisional** |
-| CPU sostenida del host | `rate(node_cpu_seconds_total{mode="idle"})` | <50 % sostenido. Es **esta** la que responde a ADR-0002: la pregunta era si el NVR degrada al router, no cuánto consume el NVR | ADR-0002 | **Provisional** |
-| Frames descartados | `frigate_skipped_fps` | = 0 | T2 (canario del detector) | Fijo |
+| CPU del contenedor de Fenrir | Contador de CPU del contenedor (HIG-345) | RNF01 | RNF01, T2 | **Provisional** |
+| CPU del host | Métricas de host (HIG-345) | RNF01. Sola no culpa al NVR: el host ya pasa del 50 % a ratos sin Fenrir | RNF01, ADR-0009 | **Provisional** |
+| Frames sin analizar | `frigate_skipped_fps` | RNF01 | RNF01, T2 (canario del detector) | **Provisional** |
 | Ocupación del media store | `frigate_storage_used_bytes / frigate_storage_total_bytes` | <90 % | Charter, T1 | Fijo |
 | Memoria del contenedor Frigate | `frigate_mem_usage_percent` + `docker stats` | <80 % de su `mem_limit` de 3 GB | RNF03, T7 | Fijo |
 | Memoria disponible del host | `node_memory_MemAvailable_bytes` | ≥4 GB con el NVR en marcha | RNF03, T7 | **Provisional** |
@@ -53,17 +53,17 @@ sostenida degrada el enrutamiento (RNF01, ADR-0002)? ¿queda `MemAvailable` sobr
 | Retraso detección → MQTT | Marca de tiempo del evento contra la recepción | <3 s | PRD, RF05 | Fijo |
 | Coste de inferencia | `frigate_detector_inference_speed_seconds` | Sin tendencia creciente | ADR-0001 (deuda del detector CPU) | Observar |
 | Frescura del respaldo | Marca de tiempo del último rsync completado en el NAS | <36 h | ADR-0006, T8 | Fijo |
-| Salud del enrutamiento | Latencia y pérdida de un ping a la WAN | Sin degradación contra el baseline pre-NVR | ADR-0002 | **Provisional** |
+| Salud de los servicios vecinos | Alertas de la plataforma sobre `nidavellir` | Sin degradación contra la línea base previa a Fenrir (HIG-342) | ADR-0009 | **Provisional** |
 
 **Error budget.** Con uso doméstico no hay contrato que respetar, así que el presupuesto se
 usa como disparador de decisión, no como castigo: si la disponibilidad de una cámara baja
-del 99 % mensual (≈7 h), la causa se investiga antes de añadir cámaras nuevas. Si la CPU
-supera el 50 % sostenido dos semanas seguidas, se reabre ADR-0002 — esa es su condición de
-revisión escrita. Y si el NVR empieza a swapear, el presupuesto se considera agotado de
-inmediato: swapear castiga al mismo HDD que está grabando, así que el síntoma se realimenta.
+del 99 % mensual (≈7 h), la causa se investiga antes de añadir cámaras nuevas. Si
+se incumple RNF01 se aplican las palancas de ADR-0009 y, si no bastan, se revoca. Y si el host
+empieza a swapear por culpa del NVR, el presupuesto se considera agotado de inmediato: degrada a
+todos los servicios.
 
 **La métrica que importa de verdad es la última.** Todo lo demás mide el NVR; esa mide el
-daño colateral al router, que es el riesgo real de haber elegido un host compartido.
+daño colateral a los demás servicios, que es el riesgo real de haber elegido un host compartido.
 
 ## De la señal a la persona
 
@@ -111,12 +111,11 @@ solo se anota **dónde se engancha la telemetría** (regla anti-ruido: un objeto
 
 | Nodo del despliegue | Qué se recolecta | Cómo | Retención de la señal |
 |---|---|---|---|
-| Contenedor `fenrir-frigate` | Métricas Prometheus | Scrape de Prometheus a `fenrir:5000` por la red Docker compartida | La del TSDB de Prometheus |
-| Contenedor `fenrir-frigate` | Eventos y disponibilidad | MQTT `frigate/#` en el broker existente | Igual que los eventos |
+| Contenedor `fenrir-frigate` | Métricas Prometheus | Scrape de Prometheus desde el appliance; vía por definir en HIG-338 | La del TSDB de Prometheus |
+| Contenedor `fenrir-frigate` | Eventos y disponibilidad | MQTT `frigate/#` en el broker del appliance, a través de la LAN | Igual que los eventos |
 | Contenedor `fenrir-frigate` | Logins fallidos de la UI (A09) | `docker logs fenrir-frigate` | 30 MB por rotación (3×10 MB) |
-| Host / appliance | Salud del enrutamiento | **Ya cubierto**: los jobs de blackbox ICMP contra ambas WAN existían antes que este proyecto | La del TSDB |
-| Host / appliance | CPU, carga, memoria, swap y sistemas de ficheros | `node_exporter` en red de host, raspado por Prometheus | La del TSDB |
-| `/srv/fenrir` | Ocupación, desde dos vantajes | `frigate_storage_*` y `node_filesystem_*` sobre `/`. **Si discrepan, algo está montado distinto de lo que la documentación asume** | La del TSDB |
+| `nidavellir` | CPU, carga, memoria, swap y sistemas de ficheros | `node_exporter` o el recolector que ya use la plataforma: se decide en HIG-345 | La del TSDB |
+| `/srv/fenrir` | Ocupación, desde dos vantajes | `frigate_storage_*` y la métrica de host del disco dedicado. **Si discrepan, algo está montado distinto de lo que la documentación asume** | La del TSDB |
 | `/srv/fenrir` | Ocupación | Métrica de storage; `df -h` como respaldo | Manual |
 
 **Cómo se alcanza el 5000 sin publicarlo.** Frigate se une a la red Docker de la plataforma
@@ -145,7 +144,7 @@ T6 pasa de "mitigado no publicando el puerto" a "no hay superficie que mitigar".
 | `HostMemoriaBaja` | `MemAvailable` <4 GB durante 15 min | Media | RNF03, T7 | I-6 |
 | `HostMemoriaCritica` | `MemAvailable` <1,5 GB durante 5 min | **Crítica** | RNF03, T7 | I-6 |
 | `HostSwapEnUso` | Swap >256 MB durante 15 min | Media | RNF03 | I-6 |
-| `HostCpuSostenida` | CPU >50 % durante 15 min | Media | RNF01, ADR-0002 | I-3 |
+| `HostCpuSostenida` | CPU >50 % durante 15 min | Media | RNF01 | I-3 |
 | `HostCargaAlta` | Carga a 15 min >1,5 por hilo durante 15 min | Media | RNF01 | I-3 |
 | `RaizHostAlta` | Raíz con <15 % libre durante 15 min | Media | T1 | I-2 |
 | `RaizHostCritica` | Raíz con <8 % libre durante 5 min | **Crítica** | T1 | I-2 |
@@ -153,7 +152,7 @@ T6 pasa de "mitigado no publicando el puerto" a "no hay superficie que mitigar".
 **Sin regla en este repositorio**, aunque tienen runbook:
 
 - **Respaldo obsoleto** (>36 h sin completar, I-7): sin fuente de métrica todavía (ADR-0006).
-- **Enrutamiento degradado** (I-5): lo vigila la plataforma con sus sondas contra las WAN.
+- **Servicios vecinos degradados** (I-5): los vigila la plataforma con sus propias alertas.
 - **`frigate/available` = offline** (I-1): llega por MQTT, no por Prometheus.
 
 Las reglas se enrutan por el Alertmanager
@@ -161,11 +160,13 @@ que ya existe, que ya sabe entregar a una persona. El Gate 5 deja de depender de
 un notificador. Sigue en pie el criterio: una alerta que solo escribe en un log **no cumple
 el Gate 5** — si nadie la ve, no es una alerta.
 
-**Por qué el disco avisa al 85 % y no al 90 % del charter.** No hay volumen dedicado: `/srv`
-comparte LV con la raíz del host, y el grupo de volúmenes no tiene espacio sin asignar para
-tallar uno. Llenar el media store no degrada solo al NVR, sino a todo lo que corre en la
-máquina. El control de T1 *"media en ruta dedicada"* no está disponible, así que el
-watermark deja de ser una segunda barrera y pasa a ser la primera.
+**Las reglas todavía llevan los umbrales del appliance.** `CpuNvrAlta` (70 %) y `HostCpuSostenida`
+(50 % en 15 min) no coinciden con RNF01, y las de la raíz del host no vigilan el disco dedicado.
+Se ajustan a `nidavellir` en HIG-345 y HIG-355, antes de instalarlas.
+
+**Por qué el disco avisa al 85 % y no al 90 % del charter.** El umbral nació cuando `/srv` compartía
+volumen con la raíz del appliance. Con el disco dedicado de ADR-0009 llenarlo solo para al NVR, y se
+conserva porque da margen para reaccionar antes de llegar al 90 %.
 
 ## Ciclo de vida de un incidente
 
@@ -174,9 +175,9 @@ stateDiagram-v2
     [*] --> Detectado: la regla cumple su for y dispara
     Detectado --> Triado: Jeremi mira la metrica y el log
     Triado --> Descartado: pico o falso positivo
-    Triado --> Mitigando: afecta a grabacion, vivo o enrutamiento
+    Triado --> Mitigando: afecta a grabacion, vivo o servicios vecinos
     Mitigando --> Resuelto: la accion del runbook funciona
-    Mitigando --> Escalado: no funciona o toca al router
+    Mitigando --> Escalado: no funciona o afecta a otros servicios
     Escalado --> Resuelto: rollback al ultimo estado bueno
     Resuelto --> PostMortem: fue critico o se repitio
     Descartado --> AjusteUmbral: el umbral generaba ruido
@@ -207,10 +208,10 @@ base de datos quedaría desincronizada de los archivos.
 **I-3 · Detector saturado o CPU alta.** Primero **atribuir**, que ahora se puede: comparar la
 CPU del host (`node_cpu_seconds_total`) con la de Frigate (`frigate_cpu_usage_percent`). Si
 el host está alto y Frigate no, el NVR es la víctima y no la causa, y tocar `detect.fps` no
-arregla nada. Confirmado que es el NVR, palancas en este orden: (1) `detect.fps` de 5 a 4;
-(2) `cpuset: "0,1"` en el compose para dejarle núcleos libres al enrutamiento; (3) reducir
-objetos rastreados (quitar `cat`/`dog`, que sirven de poco y cuestan igual); (4) si nada
-basta, reabrir ADR-0002 hacia un mini-PC dedicado. Registrar qué palanca se usó: es la
+arregla nada. Confirmado que es el NVR, palancas en el orden de ADR-0009: (1) `detect.fps`
+de 5 a 4; (2) reducir objetos rastreados (quitar `cat`/`dog`, que sirven de poco y cuestan
+igual); (3) `cpuset` en el compose para dejar núcleos libres a los demás servicios; (4) si nada
+basta, revocar ADR-0009 hacia un mini-PC o un acelerador. Registrar qué palanca se usó: es la
 evidencia con la que se decide el ciclo 2.
 
 **I-4 · Contenedor en crash-loop.** `docker compose logs --tail 200 fenrir`. Si es un error
@@ -222,24 +223,24 @@ eso está pineado.
 contra `free -h`. Si el contenedor está cerca de sus 3 GB, mirar de dónde sale — el `tmpfs`
 cuenta dentro del límite, así que `docker exec fenrir-frigate df -h /tmp/cache` es la comprobación
 clave. **Si el tmpfs está lleno, el problema real es el disco, no la memoria**: la caché no
-puede drenar al HDD y crece hacia su techo (acoplamiento T1→T7); ir al runbook I-2 y volver.
+puede drenar al disco y crece hacia su techo (acoplamiento T1→T7); ir al runbook I-2 y volver.
 Si el tmpfs está vacío y el RSS sube solo, es una fuga: reiniciar el contenedor recupera el
 servicio y anotar el episodio; la tendencia se ve en el historial de `frigate_mem_usage_percent`
 en Prometheus. Si quien consume es el host y no el NVR, el NVR es
 la víctima y no la causa. Lo que **no** hay que hacer es subir el `mem_limit` para que deje
-de avisar: ese límite es lo que impide que el OOM killer se lleve a `dnsmasq` por delante.
+de avisar: ese límite es lo que impide que el OOM killer se lleve otro servicio por delante.
 
 **I-7 · Respaldo obsoleto.** El respaldo lo inicia el NAS, así que el fallo casi siempre está
 allí: tarea desactivada, disco lleno o clave SSH caducada. Comprobar desde el NAS primero.
-Si el NAS está bien, verificar en el appliance que `nvrbackup` sigue existiendo y que la ACL
+Si el NAS está bien, verificar en `nidavellir` que `nvrbackup` sigue existiendo y que la ACL
 de lectura no se perdió tras un cambio de permisos. **Esta alerta es de las que más importan
 aunque parezca menor**: un respaldo que dejó de correr en silencio es peor que no tenerlo,
 porque da una red de seguridad que no existe. No silenciarla sin arreglar la causa.
 
-**I-5 · Enrutamiento degradado (crítica).** El router manda sobre el NVR, siempre.
-`docker compose stop` para devolverle la máquina al enrutamiento, confirmar que se recupera,
-y solo entonces investigar. Si parar el NVR arregla el enrutamiento, ADR-0002 queda invalidada
-de facto y la decisión del mini-PC pasa a ser urgente, no diferida.
+**I-5 · Servicios vecinos degradados (crítica).** Los demás servicios de `nidavellir` mandan sobre
+el NVR. `docker compose stop` en el proyecto `fenrir`, confirmar que se recuperan, y solo entonces
+investigar. Si parar el NVR lo arregla, se cumple una condición de revocación de ADR-0009. El
+enrutamiento de la casa ya no depende de este host: si se degrada, lo atiende la plataforma.
 
 ## Hitos y bucle hacia el ciclo 2
 
@@ -253,11 +254,11 @@ timeline
         Dia 15 : Primera purga de alertas : Confirma la retencion completa
         Semana 4 : Umbrales ajustados con datos reales : Se cierra el Gate 5
     section Ciclo 2
-        Mes 2 : Revision de ADR-0002 con CPU medida : Mini-PC dedicado o seguir
+        Mes 2 : Tercera camara y 30 dias de eventos : Segun la CPU medida
         Mes 3 : VLAN de camaras y reemplazo de las Blink : Entra al PRD del ciclo 2
 ```
 
 Según AI-DLC, los hallazgos de esta fase no se quedan aquí: abren el siguiente ciclo de
 requisitos actualizando **primero el C4 Context** y propagando hacia abajo. Los candidatos ya
-identificados son la reapertura de ADR-0002, la VLAN de cámaras (mitigación pendiente de T3)
+identificados son la tercera cámara (HIG-363), la VLAN de cámaras (mitigación pendiente de T3 y T4)
 y el reemplazo de las Blink Mini, hoy en no-scope explícito.

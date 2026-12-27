@@ -62,6 +62,7 @@ esta ADR, y la revisión concluye:
 - **Se mantienen 5 días.** El espacio ya no limita, pero la segunda razón de la enmienda
   anterior sigue en pie: retener menos video Confidencial sin cifrar es un control.
 - El continuo ocupa ~70 GB. Subir a 7 días serían ~98 GB y sigue siendo un cambio de una línea.
+- Con el disco dedicado de 1 TB (ADR-0009), continuo y alertas (~105 GB) ocupan en torno al 11 %.
 - Es una extrapolación de 7 horas, no de 24. Las alertas (~35 GB) siguen sin medir. El dato de
   24 h se toma en el próximo despliegue.
 
