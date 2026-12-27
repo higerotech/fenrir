@@ -3,8 +3,8 @@
 Concentrador de videovigilancia local (DVR + monitoreo casi en tiempo real) sobre Frigate.
 Documentación bajo metodología AI-DLC.
 
-> **Estado: sin desplegar.** Se retiró del appliance de red el 2026-09-11 por consumo de CPU y
-> está pendiente de decidir un host nuevo. La documentación de diseño y despliegue todavía
+> **Estado: sin desplegar.** Se retiró del appliance de red el 2026-09-11 por consumo de CPU. El
+> host nuevo está decidido en ADR-0009, pero la documentación de diseño y despliegue todavía
 > describe el appliance anterior (Ubuntu Server 24.04, i3-3240). Detalle en `CHANGELOG.md`.
 
 **Fenrir** es el nombre del proyecto dentro de la plataforma doméstica, cuyos componentes

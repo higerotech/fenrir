@@ -2,11 +2,11 @@
 
 > **Despliegue desmontado el 2026-09-11.** El runbook se ejecutó en parte el 2026-09-09 y Fenrir
 > se retiró dos días después (ver `CHANGELOG.md`). Nada de aquella ejecución cierra casillas:
-> hay que repetirla en el host que decida la ADR que sustituya a ADR-0002.
+> hay que repetirla en el host de ADR-0009.
 
 - [x] `C4Deployment` + flowchart de pipeline/rollback + gantt de cutover (`deployment.md`)
 - [ ] Runbook ejecutado de principio a fin, con las desviaciones anotadas en el propio doc
-- [ ] Estado del runbook `draft` → `accepted` y ADR-0002 `proposed` → `accepted`
+- [ ] Estado del runbook `ready` → `approved`, adaptado al host de ADR-0009
 - [ ] Rollback probado de verdad, no solo escrito: bajar a la config anterior y volver a subir
 - [ ] Backup de `/srv/fenrir/config` (incluye `frigate.db`) verificado y restaurable
 - [ ] Respaldo al NAS operativo (ADR-0006) y ADR-0006 promovida de `proposed` a `accepted`

@@ -1,15 +1,13 @@
 # ADR-0002: Placement — on-prem en el appliance existente
 
-* **Estado:** accepted (condicional) — aprobada 2026-08-30 por mérito de diseño;
-  verificación diferida a T-11/T-12 del Gate 3. Ver §Verificación diferida.
-* **Aviso (2026-09-11):** Fenrir se retiró del appliance por CPU (ver `CHANGELOG.md`). Este
-  placement ya no se aplica; queda pendiente la ADR que la sustituya.
+* **Estado:** superseded por ADR-0009 (2026-12-27). Fue `accepted (condicional)` desde el
+  2026-08-30; Fenrir se retiró del appliance por CPU el 2026-09-11 (ver `CHANGELOG.md`).
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design
 * **Versión:** 1.0.0
 * **ID:** ADR-0002
-* **Supersede / Superseded-by:** —
+* **Supersede / Superseded-by:** **superseded por ADR-0009**
 * **Controles OWASP afectados:** A05 (segmentación de red)
 
 ## Contexto
@@ -69,7 +67,8 @@ objetos rastreados), se cumple cualquiera de estas:
   NVR lo arregla (runbook I-5). Esta invalida la ADR **de facto y de inmediato**: el router
   manda sobre el NVR, siempre.
 
-Hasta entonces, la ADR está vigente y el despliegue puede ejecutarse.
+Hasta entonces, la ADR está vigente y el despliegue puede ejecutarse. *(Texto original; desde el
+2026-12-27 la vigente es ADR-0009.)*
 
 ## Consecuencias
 - Positivas: $0 CAPEX, datos en casa, integración directa con dnsmasq/nftables/WireGuard.
