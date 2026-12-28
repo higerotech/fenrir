@@ -4,7 +4,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 03-implementation
-* **Versión:** 0.4.0
+* **Versión:** 0.4.1
 * **Gate:** 2
 * **Rama principal:** main
 * **Estrategia de branching:** trunk-based con ramas cortas por gate
@@ -108,6 +108,10 @@ python ~/.claude/skills/ai-dlc/scripts/gitgraph_from_log.py . --branch main \
 ```
 
 ## Validación de configuración (equivalente a SAST)
+
+La CI (`.github/workflows/validar.yml`, HIG-334) hace estas cuatro comprobaciones en cada push y PR con los valores de
+`.env.example`. Además exige el digest de la imagen, que el 5000 y el 8554 no se publiquen y que el Compose pase todas
+las variables que usa `config.yml`. **No arranca Frigate:** eso sigue siendo manual (runbook, Paso 4). A mano:
 
 ```bash
 # 1. El compose renderiza y las variables del .env resuelven

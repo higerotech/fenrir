@@ -11,7 +11,7 @@
 - [ ] Backup de `/srv/fenrir/config` (incluye `frigate.db`) verificado y restaurable
 - [ ] Respaldo al NAS operativo (ADR-0006) y ADR-0006 promovida de `proposed` a `accepted`
 - [ ] Endurecimiento de red aplicado y verificado (runbook §8: bind + `DOCKER-USER` + egress cámaras)
-- [ ] CI mínima (opcional): acción que valide Mermaid y `docker compose config` en push
+- [x] CI mínima (opcional): acción que valide Mermaid y `docker compose config` en push (HIG-334)
 - [ ] **HITL**: Jeremi confirma que los demás servicios de `nidavellir` no se degradaron tras 72 h
 
 Al aprobar: cortar → `1.0.0` (MVP en producción doméstica). Este sí es un número fijo: el

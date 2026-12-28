@@ -1,0 +1,10 @@
+{
+  "name": "fenrir-validar",
+  "private": true,
+  "type": "module",
+  "description": "Dependencias del validador de diagramas de la CI",
+  "dependencies": {
+    "jsdom": "29.1.1",
+    "mermaid": "11.16.0"
+  }
+}

@@ -11,6 +11,12 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
 
 ## [Unreleased]
 
+### CI mínima (2026-12-27)
+
+- **Cada push y PR valida los diagramas Mermaid, el Compose y `config.yml`** con valores de prueba, sin secretos
+  (`.github/workflows/validar.yml`). También comprueba el digest de la imagen y los puertos publicados.
+- La propia CI rompe una copia de cada cosa y exige que el validador falle.
+
 ### Frigate 0.18.4 y cadena de suministro (2026-12-27)
 
 - **Seguridad:** sube de 0.17.2 a 0.18.4. La anterior permitía crear un administrador sin contraseña por el 8971

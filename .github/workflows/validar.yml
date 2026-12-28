@@ -1,0 +1,33 @@
+# Validaciones que antes se hacian a mano (docs/03-implementation/config-baseline.md). No despliega nada.
+name: Validar
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    name: Mermaid y Compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Acciones fijadas por commit, como las imagenes (ADR-0003)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1   # v7.1.0
+        with:
+          node-version: 24
+      - name: Instalar el parser de Mermaid
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix .github/validar
+      - name: Diagramas Mermaid
+        run: node .github/validar/mermaid.mjs .
+      - name: Compose y config.yml, con los valores de .env.example
+        if: ${{ !cancelled() }}
+        run: python3 .github/validar/compose.py deploy
+      - name: Los validadores fallan cuando deben
+        if: ${{ !cancelled() }}
+        run: bash .github/validar/prueba.sh
