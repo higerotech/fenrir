@@ -11,7 +11,7 @@
 - [ ] Alertas de disco al 85 % y al 92 % en `/srv/fenrir` (T1) con destino real (no solo un log)
 - [ ] Alertas de CPU y de frames sin analizar ajustadas a RNF01 (T2), condición de revocación de ADR-0009
 - [ ] Alertas de memoria (T7): `MemAvailable` del host <1,5 GB y Frigate >80 % de su límite
-- [ ] Métricas de `nidavellir` y del contenedor recogidas (HIG-345): sin ellas RNF01 y RNF03 no se
+- [ ] Métricas de `nidavellir` (HIG-345) y del contenedor (HIG-355) recogidas: sin ellas RNF01 y RNF03 no se
       pueden verificar y ADR-0009 se queda sin condición de revocación medible
 - [ ] Logging de seguridad (A09): logins fallidos de la UI de Frigate revisables
 - [ ] `sequenceDiagram` señal→alerta→on-call y `stateDiagram-v2` del ciclo de incidente

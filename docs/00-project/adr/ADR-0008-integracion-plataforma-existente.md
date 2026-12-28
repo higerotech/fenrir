@@ -6,7 +6,7 @@
 * **Fecha:** 2026-09-09
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design
-* **Versión:** 1.0.0
+* **Versión:** 1.0.1 (2026-12-27: `node_exporter` no llegó a desplegarse; lo sustituye Thor, ADR-0010 §4)
 * **ID:** ADR-0008
 * **Supersede / Superseded-by:** **supersede a ADR-0005**
 * **Controles OWASP afectados:** A02 (superficie y configuración), A05 (segmentación), A09 (monitorización)

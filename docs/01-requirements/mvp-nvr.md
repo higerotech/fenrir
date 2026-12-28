@@ -116,8 +116,8 @@ ADR-0009.
 | RNF03 | Memoria disponible del host | ≥4 GB | Mínimo en 24 h | Métricas de host, en Prometheus |
 | RNF03 | Memoria del contenedor de Fenrir | ≤80 % de sus 3 GB | Media de 15 min | `frigate_mem_usage_percent` |
 
-Las métricas de host y del contenedor aún no se recogen: las resuelve HIG-345, y sin ellas la
-prueba de carga no puede cerrar estos requisitos.
+Las de host las publica Thor (HIG-345) y las del contenedor, el recolector de Fenrir (HIG-355): las series
+están en ADR-0010. Sin las dos, la prueba de carga no puede cerrar estos requisitos.
 
 ### Criterios de aceptación
 

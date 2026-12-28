@@ -118,12 +118,10 @@ groups:
             drena al HDD y crece (acoplamiento T1→T7). Comprobarlo antes de tocar mem_limit.
           runbook: "docs/06-monitoring/observability.md — I-6"
 
+# CPU, memoria y raíz del host: sus alertas viven en la plataforma (ADR-0010 §4).
+#
 # ---------------------------------------------------------------------------------------
 # SIN FUENTE DE MÉTRICA TODAVÍA — no se escriben alertas que no puedan dispararse:
-#
-#   * `MemAvailable` del host y CPU sostenida del host (RNF03 y RNF01/ADR-0002).
-#     Frigate solo expone su propio proceso. Medir si el NVR degrada al router exige
-#     métricas de host, y no hay node_exporter desplegado. Es la pieza que falta.
 #
 #   * Frescura del respaldo al NAS (ADR-0006). El `.last-success` vive en el NAS. Se puede
 #     resolver con el mismo patrón de textfile servido por HTTP que ya usa el job de

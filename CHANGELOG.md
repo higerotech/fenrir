@@ -11,6 +11,13 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
 
 ## [Unreleased]
 
+### Métricas de host con Thor (2026-12-27)
+
+- **CPU, memoria y swap de `nidavellir` las publica Thor**, el recolector de la plataforma. Se retira la especificación
+  de `node_exporter`, que nunca se desplegó (ADR-0010 1.2.0).
+- **Las 7 alertas de host pasan a `higerotech/yggdrasil`**, ajustadas a RNF01 y RNF03: la CPU avisa por la media de
+  24 h y no por 15 min, se añade una de saturación y se retira la de carga.
+
 ### CI mínima (2026-12-27)
 
 - **Cada push y PR valida los diagramas Mermaid, el Compose y `config.yml`** con valores de prueba, sin secretos
