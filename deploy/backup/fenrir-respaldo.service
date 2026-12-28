@@ -1,0 +1,16 @@
+# Instalar en /etc/systemd/system/ (runbook, Paso 8bis).
+[Unit]
+Description=Fenrir: respaldo cifrado al NAS (ADR-0011)
+After=network-online.target remote-fs.target time-sync.target
+Wants=network-online.target
+RequiresMountsFor=/srv/fenrir
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/fenrir-respaldar.sh
+NoNewPrivileges=yes
+# Por detras de Frigate en CPU y disco: el respaldo puede esperar, la grabacion no.
+Nice=15
+IOSchedulingClass=idle
+# La primera noche puede llevar dos semanas de alertas.
+TimeoutStartSec=4h

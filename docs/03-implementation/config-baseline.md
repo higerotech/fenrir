@@ -31,7 +31,7 @@ El `classDiagram` de nivel Code no se dibuja: no hay abstracciones propias que d
 | `deploy/docker-compose.yml` | Imágenes, bind de puertos, devices, logging, tmpfs | ADR-0003, T1, T5, T6 |
 | `deploy/frigate/config.yml` | Cámaras, detector, retención, review, audio, WebRTC | RF01–RF05, RNF02, SR06, ADR-0004 |
 | `deploy/prometheus/` | Job de scrape y alertas; se instalan en la plataforma | ADR-0008, T1, T2, T7 |
-| `deploy/backup/` (pendiente, HIG-349) | Respaldo cifrado al NAS | ADR-0011, T8 |
+| `deploy/backup/` | Respaldo cifrado al NAS | ADR-0011, T8 |
 | `deploy/.env.example` | Contrato de secretos y de la IP LAN | SR03, T5, RF04 |
 
 Cambios de configuración con impacto en seguridad o en un requisito **no se hacen sueltos**:

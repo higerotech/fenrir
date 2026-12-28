@@ -31,3 +31,9 @@ jobs:
       - name: Los validadores fallan cuando deben
         if: ${{ !cancelled() }}
         run: bash .github/validar/prueba.sh
+      - name: El respaldo copia lo que debe y falla cuando debe (ADR-0011)
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq age sqlite3 shellcheck > /dev/null
+          shellcheck -S warning deploy/backup/*.sh
+          bash deploy/backup/prueba.sh

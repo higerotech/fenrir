@@ -120,9 +120,4 @@ groups:
 
 # CPU, memoria y raíz del host: sus alertas viven en la plataforma (ADR-0010 §4).
 #
-# ---------------------------------------------------------------------------------------
-# SIN FUENTE DE MÉTRICA TODAVÍA — no se escriben alertas que no puedan dispararse:
-#
-#   * Frescura del respaldo (ADR-0011). El script de HIG-349 anota el ultimo exito en nidavellir
-#     y el recolector de HIG-355 lo publica; la alerta (>36 h) se escribe entonces.
-# ---------------------------------------------------------------------------------------
+# Respaldo atrasado o fallido: tambien en la plataforma, con las alertas de los demas respaldos (ADR-0011).
