@@ -6,7 +6,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 05-deployment
-* **Versión:** 0.2.0
+* **Versión:** 0.3.0
 * **Gate:** 4
 * **Entorno objetivo:** `nidavellir`, Ryzen 3 2200G, Ubuntu Server 26.04 LTS (no enruta). El broker y Prometheus
   están en el appliance de red
@@ -234,34 +234,17 @@ sudo ss -lntup | grep -E ':(8971|8555|8554|5000)[[:space:]]'
 3. **Desde fuera** (S-04), con datos móviles: `nmap -Pn <IP-WAN> -p 8971,8554,8555,1883,8883` → todo filtrado, por
    cada WAN. `nidavellir` no tiene interfaz WAN y el appliance no le redirige puertos.
 
-## Paso 8bis — Respaldo al NAS (ADR-0006)
+## Paso 8bis — Respaldo cifrado al NAS (ADR-0011)
 
-`nidavellir` **no monta nada para el respaldo**: la tarea la inicia el NAS. Los dos scripts y sus dos crons
-están en `deploy/backup/` con su propio README; aquí solo el acceso.
+> **Pendiente de HIG-349.** El script y el timer aún no existen. Hasta entonces Fenrir funciona **sin respaldo**.
 
-**La base de datos se respalda aparte y por una razón**: `rsync` sobre una SQLite viva puede
-dar un fichero roto, y una copia rota parece un respaldo hasta el día que la necesitas. Un
-cron en `nidavellir` ejecuta `snapshot-db.sh` (usa `sqlite3 .backup`, valida con
-`integrity_check` y publica con un `mv` atómico) poco antes de que el NAS tire.
+1. **Crear el par de claves fuera de `nidavellir`**, en el equipo de Jeremi: `age-keygen -o fenrir-respaldo.key`. La
+   privada se guarda en el gestor de contraseñas, con una segunda copia fuera de línea. No pasa por los hosts, el NAS ni git.
+2. **Instalar en `nidavellir` solo la clave pública** (la línea `age1…`), junto con el script y el timer.
+3. **Lanzar el primer respaldo a mano** y pasar T-19, T-20 y S-10. Con T-19 se comprueba también que la clave
+   guardada es la correcta: descubrirlo tras perder el disco es tarde.
 
-```bash
-sudo useradd -r -m -s /bin/bash nvrbackup
-sudo install -d -m 700 -o nvrbackup -g nvrbackup /home/nvrbackup/.ssh
-# Pegar la clave publica del NAS restringida a rsync de solo lectura.
-# En authorized_keys va TODO EN UNA SOLA LINEA; aqui se parte solo para leerla:
-#   command="rrsync -ro /srv/fenrir",no-agent-forwarding,no-port-forwarding,
-#   no-pty,no-X11-forwarding ssh-ed25519 AAAA...
-sudo -u nvrbackup nano /home/nvrbackup/.ssh/authorized_keys
-sudo chmod 600 /home/nvrbackup/.ssh/authorized_keys
-# Lectura de la media sin poder escribir ni borrar:
-sudo setfacl -R -m u:nvrbackup:rX /srv/fenrir/config /srv/fenrir/media/clips
-```
-
-En el NAS, tarea programada diaria que tire de `config/`, `clips/` y los exportados. **No
-del continuo**: son ~14 GB/día y replicarlo reintroduce el I/O de red que ADR-0006 descarta.
-
-Verificar de verdad, no suponer (T-19): restaurar un archivo cualquiera desde el NAS y
-reproducirlo. Un respaldo que nunca se ha restaurado no es un respaldo.
+Un respaldo que nunca se ha restaurado no es un respaldo.
 
 ## Paso 9 — Pipeline de cambio y rollback
 

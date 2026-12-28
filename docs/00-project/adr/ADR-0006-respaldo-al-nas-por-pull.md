@@ -1,12 +1,13 @@
 # ADR-0006: Respaldo al NAS iniciado por el NAS (pull), no por el appliance
 
-* **Estado:** proposed (HITL: aprobar al cerrar el Gate 4, con el respaldo ya funcionando)
+* **Estado:** superseded por ADR-0011 (2026-12-28). Nunca se montó, y copiaba `media/clips/`, que no contiene el
+  vídeo de las alertas
 * **Fecha:** 2026-09-08
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design
 * **Versión:** 1.0.0
 * **ID:** ADR-0006
-* **Supersede / Superseded-by:** —
+* **Supersede / Superseded-by:** **superseded por ADR-0011**
 * **Controles OWASP afectados:** A01 (acceso a la copia), A04 (cifrado en tránsito), A05 (superficie de red)
 
 ## Contexto
