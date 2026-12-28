@@ -9,7 +9,7 @@
 - [ ] Estado del runbook `ready` → `approved`, adaptado al host de ADR-0009
 - [ ] Rollback probado de verdad, no solo escrito: bajar a la config anterior y volver a subir
 - [ ] Backup de `/srv/fenrir/config` (incluye `frigate.db`) verificado y restaurable
-- [ ] Respaldo al NAS operativo (ADR-0006) y ADR-0006 promovida de `proposed` a `accepted`
+- [ ] Respaldo cifrado al NAS operativo (ADR-0011, HIG-349)
 - [ ] Endurecimiento de red aplicado y verificado (runbook §8: bind + `DOCKER-USER` + egress cámaras)
 - [x] CI mínima (opcional): acción que valide Mermaid y `docker compose config` en push (HIG-334)
 - [ ] **HITL**: Jeremi confirma que los demás servicios de `nidavellir` no se degradaron tras 72 h

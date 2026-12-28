@@ -90,8 +90,8 @@ mindmap
 ## Riesgos de alto nivel
 - Saturación de CPU en picos simultáneos con los demás servicios del host.
 - Cortes bruscos de `nidavellir`: al menos tres en noviembre de 2026, sin causa identificada.
-- Fallo del disco único → pérdida de grabaciones (sin RAID). **Mitigado parcialmente** desde
-  ADR-0006: el NAS respalda alertas, snapshots, exportados y `config/`. El metraje continuo
-  sigue sin réplica y se pierde: es una decisión, no un olvido.
+- Fallo del disco único → pérdida de grabaciones (sin RAID). **Mitigado en el diseño** por ADR-0011: copia nocturna
+  cifrada en el NAS de la configuración, los exportados y el vídeo de las alertas. El metraje continuo sigue sin
+  réplica y se pierde: es una decisión, no un olvido. El NAS está en la misma casa: no cubre robo ni incendio.
 - Grabación de audio: Florida exige consentimiento de dos partes (§934.03) → audio
   deshabilitado por defecto en el MVP.

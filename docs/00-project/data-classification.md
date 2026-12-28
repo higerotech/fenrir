@@ -4,7 +4,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 00-project
-* **Versión:** 0.2.0
+* **Versión:** 0.3.0
 * **Owner de datos (DPO):** Jeremi (uso doméstico personal)
 * **Regulación aplicable:** Uso personal en EE. UU. (Florida). Video en propiedad privada: lícito.
   **Audio: FL Stat. §934.03 exige consentimiento de todas las partes → audio deshabilitado por defecto.**
@@ -13,7 +13,7 @@
 | Dato | Clasificación | Regulación | Cifrado en reposo | Cifrado en tránsito | Retención |
 |---|---|---|---|---|---|
 | Video grabado (segmentos, clips) | Confidencial | Privacidad doméstica | No (disco local dedicado, acceso físico controlado) | Parcial: RTSP en claro (LAN); WireGuard al acceder remoto | 5 días continuo / 14 días alertas |
-| **Copia de respaldo en el NAS** (alertas, snapshots, exportados y `config/`) | Confidencial | — | No (depende del NAS) | SSH (el NAS tira; ver ADR-0006) | Igual o mayor que el origen: la define el NAS |
+| **Copia de respaldo en el NAS** (vídeo y capturas de las alertas, exportados, `config/` y `.env`) | Restringido (lleva credenciales) | — | **Sí, con `age`**; la clave privada no está en los hosts ni en el NAS (ADR-0011) | Cifrado antes de salir del host | Alertas 30 días; exportados 180; configuración, 14 copias |
 | Snapshots de eventos | Confidencial | — | No | HTTPS-LAN / WireGuard | 14 días |
 | Audio | Restringido | FL §934.03 (dos partes) | — | — | **No se captura (deshabilitado)** |
 | Credenciales RTSP de cámaras | Restringido | — | En `.env` con permisos 600, fuera de git | Solo LAN | Hasta rotación |
@@ -27,6 +27,6 @@ Notas:
 - Las C310 no soportan RTSPS: el video en claro queda aceptado **solo** dentro del trust
   boundary LAN (ver threat model, amenaza T3).
 - Si en el futuro se habilita audio, colocar señalización visible y revisar §934.03.
-- El respaldo en el NAS crea una **segunda ubicación** de video Confidencial. El NAS hereda
-  la clasificación: su control de acceso y su cifrado en reposo pasan a ser parte de la
-  postura del NVR, no un asunto aparte (ver ADR-0006 y T8).
+- El respaldo en el NAS crea una **segunda ubicación** del vídeo, que dura más que el original: lo que se
+  borra en Frigate sigue en la copia hasta que caduca. La protege el cifrado, no los permisos del NAS
+  (ver ADR-0011 y T8).

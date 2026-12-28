@@ -11,6 +11,15 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
 
 ## [Unreleased]
 
+### Respaldo rediseñado (2026-12-28)
+
+- **ADR-0011 sustituye a ADR-0006:** `nidavellir` enviará cada noche al NAS una copia cifrada con la configuración, los
+  exportados y el vídeo de las alertas. Las alertas se guardan 30 días. El script llega con HIG-349.
+- **El diseño anterior no habría salvado ningún vídeo de alerta:** copiaba `media/clips/`, que en Frigate 0.18.4 guarda
+  capturas, miniaturas y vistas previas. El vídeo está en `media/recordings/`.
+- **Retirados los scripts de `deploy/backup/`**, que nunca se instalaron. T-19, T-20, S-10, T8 (4.8 → 3.6), el Paso 8bis y el
+  runbook I-7 siguen el diseño nuevo.
+
 ### Métricas de host con Thor (2026-12-27)
 
 - **CPU, memoria y swap de `nidavellir` las publica Thor**, el recolector de la plataforma. Se retira la especificación

@@ -123,7 +123,6 @@ groups:
 # ---------------------------------------------------------------------------------------
 # SIN FUENTE DE MÉTRICA TODAVÍA — no se escriben alertas que no puedan dispararse:
 #
-#   * Frescura del respaldo al NAS (ADR-0006). El `.last-success` vive en el NAS. Se puede
-#     resolver con el mismo patrón de textfile servido por HTTP que ya usa el job de
-#     throughput del host.
+#   * Frescura del respaldo (ADR-0011). El script de HIG-349 anota el ultimo exito en nidavellir
+#     y el recolector de HIG-355 lo publica; la alerta (>36 h) se escribe entonces.
 # ---------------------------------------------------------------------------------------

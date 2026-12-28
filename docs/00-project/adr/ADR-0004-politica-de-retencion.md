@@ -86,7 +86,7 @@ tener que conocer los defaults del producto.
   metraje continuo de alrededor. Es el precio explícito de no llenar el disco del router.
 - Condición de revisión: si el crecimiento real medido a 24 h se desvía más de un 25 % del
   estimado, o si el disco pasa del 90 %, esta ADR se revisa antes de añadir la tercera cámara.
-- El respaldo al NAS (ADR-0006) **no** amplía esta retención: son cosas distintas. Frigate no
+- El respaldo al NAS (ADR-0011) **no** amplía esta retención: son cosas distintas. Frigate no
   tiene almacenamiento por niveles —su retención purga, no migra— así que lo que sale de esta
   ventana se borra del NVR, y lo que el NAS conserve vive fuera de su índice.
 - Verificación: T-14 y T-15 del plan de pruebas — la purga no se da por hecha, se observa el
