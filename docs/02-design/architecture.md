@@ -29,7 +29,7 @@ C4Container
     System_Ext(prom, "Prometheus de la plataforma", "En el appliance de red; recoge metricas y evalua alertas")
 
     System_Boundary(host, "Nidavellir, Ryzen 3 2200G (Ubuntu 26.04, no enruta)") {
-        Container(frigate, "Frigate 0.17.2", "Docker, Python/ffmpeg, VAAPI radeonsi", "NVR: go2rtc + detector CPU + grabador", $tags="owasp-a01")
+        Container(frigate, "Frigate 0.18.4", "Docker, Python/ffmpeg, VAAPI radeonsi", "NVR: go2rtc + detector CPU + grabador", $tags="owasp-a01")
         ContainerDb(media, "Media store", "Disco dedicado de 1 TB, /srv/fenrir/media", "Segmentos, clips y snapshots (Confidencial)")
         ContainerDb(cfgdb, "Config + SQLite", "/srv/fenrir/config", "config.yml, frigate.db, credenciales UI")
     }
@@ -130,4 +130,4 @@ un recolector desde dentro del contenedor, que escribe `fenrir.prom` (ADR-0010).
 | Acceso UI no autorizado | AuthN nativa Frigate en 8971; 5000 solo loopback del contenedor | A01/A07 |
 | Secretos en repo | `.env` fuera de git + sustitución `FRIGATE_*` en config | A02 |
 | Captura de audio ilegal (SR06) | Doble control: micrófono off en cámara + `preset-record-generic` (graba sin pista de audio) | — legal |
-| Supply chain imagen | Tag pineado `0.17.2` + revisión de release notes antes de subir | A08 |
+| Supply chain imagen | Tag y digest fijados (`0.18.4`) + release notes y escaneo antes de subir (ADR-0003) | A08 |

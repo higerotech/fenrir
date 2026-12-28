@@ -1,7 +1,7 @@
-# Frigate 0.17.2 — NVR Doméstico (2x Tapo C310, Ryzen 3 2200G, VAAPI radeonsi)
+# Frigate 0.18.4 — NVR Doméstico (2x Tapo C310, Ryzen 3 2200G, VAAPI radeonsi)
 # Credenciales inyectadas por variables FRIGATE_* (ver .env). Trazas: RF01-RF05, T1, T2, T6.
-# Schema de config de 0.17.x = 0.17-0 (CURRENT_CONFIG_VERSION en frigate/util/config.py).
-version: 0.17-0
+# Schema de config de 0.18.x = 0.18-0 (CURRENT_CONFIG_VERSION en frigate/util/config.py).
+version: 0.18-0
 
 mqtt:
   enabled: true
@@ -58,7 +58,7 @@ cameras:
         - path: rtsp://{FRIGATE_CAM1_USER}:{FRIGATE_CAM1_PASSWORD}@{FRIGATE_CAM1_IP}:554/stream2
           roles: [detect]
     detect:
-      enabled: true    # 0.17 lo trae en False por defecto: sin esto no hay deteccion (RF03)
+      enabled: true    # Frigate lo trae en False por defecto: sin esto no hay deteccion (RF03)
       width: 640
       height: 360
       fps: 5
@@ -77,7 +77,7 @@ cameras:
         - path: rtsp://{FRIGATE_CAM2_USER}:{FRIGATE_CAM2_PASSWORD}@{FRIGATE_CAM2_IP}:554/stream2
           roles: [detect]
     detect:
-      enabled: true    # 0.17 lo trae en False por defecto: sin esto no hay deteccion (RF03)
+      enabled: true    # Frigate lo trae en False por defecto: sin esto no hay deteccion (RF03)
       width: 640
       height: 360
       fps: 5
@@ -96,7 +96,7 @@ review:
 # ~14 GB/día medidos el 2026-09-09, más los eventos).
 record:
   enabled: true
-  # En 0.17 el continuo es `continuous.days`. El `record.retain: {days, mode}` de versiones
+  # Desde 0.17 el continuo es `continuous.days`. El `record.retain: {days, mode}` de versiones
   # anteriores ya no existe y Frigate arranca en SAFE MODE si lo encuentra, ignorando toda
   # la configuracion. Verificado contra el modelo del propio contenedor:
   #   docker exec fenrir-frigate python3 -c "from frigate.config.config import RecordConfig; print(RecordConfig.model_json_schema()['properties'].keys())"

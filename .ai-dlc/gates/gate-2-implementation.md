@@ -9,14 +9,14 @@
 - [ ] Validación de config (equivale a SAST):
   - [ ] `docker compose config` sin errores
   - [ ] `config.yml` parsea y Frigate arranca sin `config validation error` en el log
-  - [ ] `version:` del config coincide con `CURRENT_CONFIG_VERSION` del tag desplegado
+  - [x] `version:` del config coincide con `CURRENT_CONFIG_VERSION` del tag desplegado
 - [ ] Cadena de suministro (A03, equivale a deps verificadas):
-  - [ ] Digest SHA256 de `frigate:0.17.2` anotado en el repo (el broker ya no es nuestro:
+  - [x] Digest SHA256 de `frigate:0.18.4` anotado en el repo (el broker ya no es nuestro:
         lo gobierna el proyecto de la plataforma, ADR-0008)
-  - [ ] Escaneo de imagen (`trivy image` o `docker scout cves`) revisado; CVEs críticos triados
-  - [ ] Release notes de 0.17.2 leídas (cambios de schema respecto al config)
+  - [x] Escaneo de imagen (`trivy image` o `docker scout cves`) revisado; CVEs críticos triados
+  - [x] Release notes de 0.18.0 a 0.18.4 leídas (cambios de schema respecto al config)
 - [ ] Secretos (A02): escaneo del repo (`gitleaks detect`) limpio; `.env` ignorado
-- [ ] **HITL**: Jeremi acepta los CVEs residuales de las imágenes base
+- [x] **HITL**: Jeremi acepta los CVEs residuales de la imagen (al fusionar el PR de HIG-340)
 
 Al aprobar: cortar el siguiente MINOR (previsto `0.5.0`).
 
