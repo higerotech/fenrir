@@ -127,7 +127,7 @@ prueba de carga no puede cerrar estos requisitos.
 | RF02 | Aparecen segmentos continuos de ambas cámaras; al día 6 no queda continuo de más de 5 días, y al día 15 no quedan alertas de más de 14 | T-03, T-14, T-15 |
 | RF03 | Una persona frente a cada cámara, y un coche en la que lo permita, generan su alerta | T-04, T-05 |
 | RF04 | La imagen en vivo llega con ≤2 s de retraso en la LAN y por WireGuard | T-06, T-07 |
-| RF05 | El evento llega a `frigate/events` en <3 s y `frigate/available` pasa a `offline` al parar Fenrir | T-08, T-09 |
+| RF05 | El evento llega a `frigate/events` en <3 s y `frigate/available` deja de ser `online` al parar Fenrir | T-08, T-09 |
 | RNF01 | Se cumplen a la vez los tres límites de la tabla anterior | T-11, T-12 |
 | RNF02 | La iGPU decodifica el vídeo durante la grabación | T-10, T-24 |
 | RNF03 | Se cumplen los dos límites de la tabla anterior y el `tmpfs` se vacía tras exportar | T-17, T-18 |
@@ -150,7 +150,7 @@ satisfechos; esto los refuerza. El presupuesto concreto:
 | `MemAvailable` del host en régimen normal | ≥4 GB | Alerta (fase 06) |
 | Swap atribuible al NVR | 0 en régimen normal | Alerta: swapear degrada a todos los servicios del host |
 
-El límite del contenedor tiene que cubrir el `tmpfs` (techo 954 MiB) y el `shm` (128 MiB)
+El límite del contenedor tiene que cubrir el `tmpfs` (techo 954 MiB) y el `shm` (160 MiB)
 además del RSS: en cgroup v2 esas páginas se cargan al cgroup del contenedor, no al host.
 Por eso 3 GB y no 2 — con 2 GB quedarían 966 MiB para procesos, sin margen.
 
@@ -207,7 +207,7 @@ requirementDiagram
 | SR02: cero puertos NVR alcanzables desde WAN (nftables) | V13 Config de red | L1 | A05 |
 | SR03: credenciales en `.env` (600), nunca en git | V6 Secretos | L1 | A02 |
 | SR04: cámaras aisladas (egress deny a internet) | V13 | L1 | A05 |
-| SR05: imagen pineada `0.17.2` (sin `latest`/`stable`) | V14 Integridad | L1 | A08 |
+| SR05: imagen fijada por digest, `0.18.4` (sin `latest`/`stable`) | V14 Integridad | L1 | A08 |
 | SR06: audio deshabilitado (FL §934.03) | — legal | — | — |
 
 ## Threat assessment inicial

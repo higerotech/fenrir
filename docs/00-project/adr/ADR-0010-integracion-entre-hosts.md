@@ -4,7 +4,7 @@
 * **Fecha:** 2026-12-27
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design
-* **Versión:** 1.0.0
+* **Versión:** 1.1.0 (2026-12-27: valor `stopped` de Frigate 0.18, HIG-340)
 * **ID:** ADR-0010
 * **Supersede / Superseded-by:** sustituye el apartado **Red** de ADR-0008; el resto de ADR-0008 sigue vigente
 * **Controles OWASP afectados:** A01 (cuenta MQTT de solo escritura), A02 (el 5000 sigue sin publicarse), A04
@@ -64,7 +64,7 @@ el vídeo RTSP de las cámaras, que muestra la presencia en casa a quien pueda e
 
 | Tópico | Contenido | Retenido | Consumidor |
 |---|---|---|---|
-| `frigate/available` | `online` u `offline`. El segundo lo publica el broker si Frigate se cae | Sí | Nornas: aviso de NVR caído |
+| `frigate/available` | `online`, `stopped` (parada ordenada) u `offline` (lo publica el broker si Frigate se cae). Avisar con todo lo que no sea `online` | Sí | Nornas: aviso de NVR caído |
 | `frigate/events` | JSON con `type` (`new`, `update`, `end`), `before` y `after`. Sin imagen | No | Nornas: automatizaciones |
 
 Frigate publica más tópicos bajo `frigate/#`. No forman parte del contrato: usar otro exige añadirlo a esta tabla.

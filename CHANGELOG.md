@@ -11,6 +11,16 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
 
 ## [Unreleased]
 
+### Frigate 0.18.4 y cadena de suministro (2026-12-27)
+
+- **Seguridad:** sube de 0.17.2 a 0.18.4. La anterior permitía crear un administrador sin contraseña por el 8971
+  (GHSA-mfpr-ww27-42p4). La imagen queda fijada por digest (ADR-0003 1.1.0).
+- **Escaneo y riesgo residual** en `config-baseline.md`. Queda abierto nginx 1.30.7, con dos avisos que ninguna
+  versión de Frigate corrige todavía.
+- **`shm` de 128 a 160 MB:** Frigate 0.18 avisa de que necesita al menos 138.
+- **`frigate/available` añade `stopped`** para la parada ordenada; los avisos miran todo lo que no sea `online`.
+- **Runbook:** la comprobación TLS del broker daba por buena una conexión sin sesión.
+
 ### Host nuevo decidido (2026-12-27)
 
 - **ADR-0009 sustituye a ADR-0002:** Fenrir irá en el segundo host de la plataforma, con detector

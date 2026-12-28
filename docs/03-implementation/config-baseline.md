@@ -4,7 +4,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 03-implementation
-* **Versión:** 0.3.0
+* **Versión:** 0.4.0
 * **Gate:** 2
 * **Rama principal:** main
 * **Estrategia de branching:** trunk-based con ramas cortas por gate
@@ -123,15 +123,17 @@ python -c "import yaml;yaml.safe_load(open('deploy/frigate/config.yml',encoding=
 python ~/.claude/skills/ai-dlc/scripts/validate_mermaid.py docs
 ```
 
-**Validación con el propio Frigate** (hecha el 2026-12-27 con la imagen 0.17.2, sin cámaras): la configuración
-es válida, arranca sin modo seguro y publica en un broker con TLS y cuenta de solo escritura. El comando está en
-el Paso 4 del runbook; hay que leer su texto, porque su código de salida es 0 aunque falle.
+**Validación con el propio Frigate** (hecha el 2026-12-27 con la imagen 0.18.4 y dos cámaras RTSP simuladas): la
+configuración es válida, arranca sin modo seguro, analiza 5 fps por cámara, graba sin pista de audio aunque la
+cámara la envíe, y publica por TLS con la cuenta de solo escritura. Las series de ADR-0010 siguen existiendo.
+**No probado:** VAAPI en la GPU de AMD ni las Tapo reales (HIG-346). El comando está en el Paso 4 del runbook; hay que
+leer su texto, porque su código de salida es 0 aunque falle.
 
 El arranque real es la validación definitiva: Frigate rechaza un config inválido y lo dice
 en el log. `docker compose logs fenrir | grep -i "validation"` debe salir vacío.
 
-**Versión del schema.** `config.yml` declara `version: 0.17-0`, que es el
-`CURRENT_CONFIG_VERSION` de `frigate/util/config.py` en el tag `v0.17.2`. Declarar una
+**Versión del schema.** `config.yml` declara `version: 0.18-0`, que es el
+`CURRENT_CONFIG_VERSION` de `frigate/util/config.py` en el tag `v0.18.4`. Declarar una
 versión superior a la del binario hace que las migraciones se salten en silencio. Al subir
 de minor, comparar este valor con el del nuevo tag **antes** de arrancar.
 
@@ -140,16 +142,65 @@ de minor, comparar este valor con el del nuevo tag **antes** de arrancar.
 Pinear por tag no es suficiente: un tag puede reapuntarse. Fijar y registrar el digest.
 
 ```bash
-docker pull ghcr.io/blakeblackshear/frigate:0.17.2
-docker image inspect ghcr.io/blakeblackshear/frigate:0.17.2 \
+docker pull ghcr.io/blakeblackshear/frigate:0.18.4
+docker image inspect ghcr.io/blakeblackshear/frigate:0.18.4 \
   --format '{{index .RepoDigests 0}}'
 ```
 
-| Imagen | Tag | Digest (rellenar en el despliegue) | Escaneo |
+| Imagen | Tag | Digest | Escaneo |
 |---|---|---|---|
-| `ghcr.io/blakeblackshear/frigate` | `0.17.2` | `sha256:…` | `trivy image` / `docker scout cves` |
+| `ghcr.io/blakeblackshear/frigate` | `0.18.4` (2026-12-06) | `sha256:8fb6d291e58e6ace8bf597a88090b54a4227f01f52573f3c7aec421e3de9821b` | Trivy 0.76.1, 2026-12-27 |
 
 La imagen del broker no aparece aquí: la gobierna el proyecto de la plataforma (ADR-0008).
+
+### Por qué 0.18.4 y no 0.17.2
+
+| Aviso de Frigate | Gravedad | Corregido en |
+|---|---|---|
+| GHSA-mfpr-ww27-42p4: crear un administrador sin contraseña por el 8971 | Crítica (9.1) | 0.18.4 |
+| GHSA-74fj-g666-3rv9: fuerza bruta contra el login | Alta (7.5) | 0.18.0 |
+| CVE-2026-123007 y CVE-2026-123633: memoria de nginx por HTTP/2, antes del login | Sin puntuar aquí | 0.18.3 |
+
+### Escaneo de 0.18.4
+
+| | 0.17.2 | 0.18.4 |
+|---|---|---|
+| CVE críticos distintos | 20 | 9 |
+| CVE altos distintos | 283 | 204 |
+
+**Cómo repetirlo.** La imagen declara Debian 13, pero 74 de sus paquetes son de Debian 12, y Trivy los compara todos
+con la 13: da 27 críticos, varios falsos (entre ellos el `xz` de 2024). La cifra buena sale de dos escaneos: uno normal
+para `libc`, `libgcc`, `libstdc++` y `base-files`, y otro con `--distro debian/12` para el resto.
+
+**Los 9 críticos no son alcanzables por la red en este despliegue:**
+
+| Paquete | CVE | Por qué |
+|---|---|---|
+| Go de `tempio` | CVE-2022-23806, CVE-2023-24538, CVE-2023-24540, CVE-2024-24790 | Genera ficheros de configuración al arrancar; no escucha ni recibe datos de la red |
+| Go de `yq` | CVE-2025-68121 | Lee YAML local; no abre conexiones TLS |
+| `libsqlite3-0` | CVE-2025-7458 | Exige poder ejecutar SQL arbitrario |
+| `libglib2.0-0` | CVE-2026-58016 | Exige XML de D-Bus, que Frigate no recibe |
+| `libxml2` | CVE-2026-6653 | Exige XML malicioso; las cámaras entregan RTSP |
+| `zlib1g` | CVE-2023-45853 | Está en MiniZip, que Debian no compila en el paquete |
+
+**Altos:** 87 en `tempio` y `yq`, 68 en paquetes de Debian y 49 en Python. De los de Python, los más cercanos al 8971:
+
+- `starlette` y `python-multipart` (agotar la CPU con una petición): nginx pide sesión antes, salvo en el login.
+- `joserfc` (CVE-2026-27932, CVE-2026-49852): no aplican. Frigate no descifra JWE y su clave nunca está vacía.
+
+### Riesgo residual que se acepta
+
+Los acepta Jeremi al fusionar el PR de HIG-340. Ninguno tiene arreglo en una versión publicada de Frigate.
+
+| Riesgo | Alcance aquí | Qué lo limita |
+|---|---|---|
+| **nginx 1.30.7: CVE-2026-137663 y CVE-2026-141128**, corregidos en 1.30.9. Trivy no los ve, porque Frigate compila su nginx | Pueden alcanzarse **sin contraseña** desde la LAN o la VPN: la configuración usa subpeticiones y TLS 1.3. No se ha probado a explotarlos. nginx corre como root dentro del contenedor | 8971 solo en la LAN y WireGuard; contenedor sin privilegios; sin exposición a internet (T5) |
+| GHSA-4xp7-86rr-9758: una fuente RTSP maliciosa tumba go2rtc | Exige una cámara comprometida | Credencial por cámara y egress deny (HIG-351); aviso de cámara caída |
+| GHSA-w3c4-957q-2jw4 y GHSA-74x4-gw64-2mq5: SSRF y permisos por cámara | Exigen sesión | Un solo usuario, administrador |
+| Los 9 críticos y 204 altos de las tablas de arriba | No alcanzables, o con sesión | Lo mismo |
+
+**La aceptación caduca** con la primera versión de Frigate que traiga nginx 1.30.9 o posterior. Se comprueba antes de
+desplegar (runbook, Paso 6) y una vez al mes mientras siga abierta.
 
 Antes de cualquier subida de versión: leer las release notes del tag destino, hacer backup de
 `/srv/fenrir/config` (incluye `frigate.db`) y seguir el flujo del §9 del runbook.

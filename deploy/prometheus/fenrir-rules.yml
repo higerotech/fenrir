@@ -39,7 +39,7 @@ groups:
       # "Almacenamiento del NVR al 90 %" y manda al runbook I-2, que trata del disco. El
       # problema de memoria lo cubren FenrirMemoriaAlta e I-6. Comprobado el 2026-09-09
       # contra el Prometheus del host: recordings 7,11 %, clips 7,11 %, tmpfs 4,05 %,
-      # shm 10,47 %.
+      # shm 10,47 %. Desde Frigate 0.18.4 el shm es de 160 MB.
       #
       # `recordings` y `clips` son hoy el MISMO sistema de ficheros, así que un disco lleno
       # levanta dos series idénticas; Alertmanager las agrupa por `alertname`. Se conserva la

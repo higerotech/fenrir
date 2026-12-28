@@ -38,7 +38,7 @@ C4Container
     System_Ext(mosq, "Broker MQTT de la plataforma", "Ya existente, ADR-0008. L1 L2 auth, ACL y eventos")
 
     Container_Boundary(scope, "Frontera bajo prueba (nidavellir)") {
-        Container(frigate, "Frigate 0.17.2", "Docker", "L1 L2 L4 vivo grabacion deteccion metricas", $tags="owasp-a01")
+        Container(frigate, "Frigate 0.18.4", "Docker", "L1 L2 L4 vivo grabacion deteccion metricas", $tags="owasp-a01")
         ContainerDb(media, "Media store", "Disco dedicado de 1 TB", "L4 crecimiento purga y watermark")
     }
 
@@ -157,7 +157,7 @@ la última columna. Un caso sin evidencia **no cuenta como aprobado**.
 | T-06 | RF04 | Cronometrar reloj real contra la imagen en pantalla, en LAN | ≤2 s | |
 | T-07 | RF04 | Repetir T-06 por WireGuard desde datos móviles | ≤2 s y el modo negociado es WebRTC, no MSE | |
 | T-08 | RF05 | `mosquitto_sub -u <usuario-lector> -t 'frigate/#' -v` mientras se dispara T-04 | Llega `frigate/events` con el objeto, retraso <3 s | |
-| T-09 | RF05 | Detener el contenedor `fenrir-frigate` con el `sub` abierto | `frigate/available` pasa a `offline` por LWT | |
+| T-09 | RF05 | Detener el contenedor `fenrir-frigate` con el `sub` abierto | `frigate/available` pasa a `stopped` con `docker stop` y a `offline`, por LWT, con `docker kill` | |
 | T-10 | RNF02 | Uso del motor de vídeo de la iGPU AMD durante la grabación (herramienta por fijar en HIG-342) | Uso >0 %: decodifica la iGPU, no la CPU | |
 | T-11 | RNF01 | 15 min con detección activa para la CPU del contenedor, y 24 h para la del host. Consultar las dos series en Prometheus | Contenedor ≤1,4 núcleos y host ≤50 %. Las dos series permiten **atribuir**: si el host sube y Frigate no, el NVR no es la causa | |
 | T-12 | RNF01 | Frames sin analizar en cada cámara durante los 15 min de T-11 | ≤1 % en cada una. Por encima, el detector no da abasto: canario de T2 | |

@@ -14,16 +14,17 @@ x-logging: &logging
 
 services:
   fenrir:
-    image: ghcr.io/blakeblackshear/frigate:0.17.2   # NO usar stable/latest (ADR-0003)
+    # NO usar stable/latest (ADR-0003). Manda el digest; el tag es para quien lee.
+    image: ghcr.io/blakeblackshear/frigate:0.18.4@sha256:8fb6d291e58e6ace8bf597a88090b54a4227f01f52573f3c7aec421e3de9821b
     container_name: fenrir-frigate
     restart: unless-stopped
     stop_grace_period: 30s
-    # RNF03 — el limite debe cubrir tmpfs (954 MiB) + shm (128 MiB) + procesos: en cgroup v2
+    # RNF03 — el limite debe cubrir tmpfs (954 MiB) + shm (160 MiB) + procesos: en cgroup v2
     # esas paginas se cargan al contenedor. Sin limite, el OOM killer del kernel elige
     # victima por heuristica y puede llevarse otro servicio del host en vez de Frigate.
     mem_limit: 3g
     cpus: 2.0                        # ADR-0009: la mitad de la maquina, aunque Frigate se desboque
-    shm_size: "128mb"                # 53,7 MB necesarios a 640x360 x2 + logs; holgura x2,4
+    shm_size: "160mb"                # Frigate 0.18 pide al menos 138 MB con estas dos camaras
     <<: *logging
     devices:
       - /dev/dri/renderD128:/dev/dri/renderD128   # VAAPI (iGPU Vega del Ryzen 3 2200G)

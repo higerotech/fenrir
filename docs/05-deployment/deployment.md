@@ -29,7 +29,7 @@ C4Deployment
         }
         Deployment_Node(nida, "nidavellir, Ryzen 3 2200G", "Ubuntu 26.04, no enruta") {
             Deployment_Node(docker, "Docker Engine", "compose project fenrir") {
-                Container(fenrir, "fenrir-frigate", "ghcr 0.17.2, VAAPI radeonsi", "Puertos 8971/8555")
+                Container(fenrir, "fenrir-frigate", "ghcr 0.18.4, VAAPI radeonsi", "Puertos 8971/8555")
             }
             Container(thor, "Thor", "systemd, 9471 solo al appliance", "Sirve fenrir.prom")
             Deployment_Node(disco, "Disco dedicado de 1 TB", "ext4 en /srv/fenrir") {
@@ -75,10 +75,10 @@ Las IPs, MACs y contraseñas van al `.env`: **no se escriben en el repo**.
 5. Verificación desde `nidavellir`, con el `.env` del Paso 4 ya relleno. Se prueba dentro de la imagen de
    Frigate, que trae `ffprobe`. Repetir con `CAM2`:
    ```bash
-   cd /srv/apps/fenrir
+   cd /srv/apps/fenrir; IMG=$(docker compose config --images)
    for s in stream1 stream2; do
-     docker run --rm --env-file .env -e S=$s --entrypoint sh ghcr.io/blakeblackshear/frigate:0.17.2 -c \
-       '/usr/lib/ffmpeg/7.0/bin/ffprobe -v error -rtsp_transport tcp \
+     docker run --rm --env-file .env -e S=$s --entrypoint sh "$IMG" -c \
+       '/usr/lib/ffmpeg/8.0/bin/ffprobe -v error -rtsp_transport tcp \
         -show_entries stream=codec_type,codec_name,width,height -of csv \
         "rtsp://$FRIGATE_CAM1_USER:$FRIGATE_CAM1_PASSWORD@$FRIGATE_CAM1_IP:554/$S" 2>&1 | sed "s#//.*@#//***@#"'
    done
@@ -111,7 +111,8 @@ getent group render | cut -d: -f3   # -> RENDER_GID en el .env
 Comprobar que la iGPU decodifica H.264 con el driver que trae la imagen, sin instalar nada en el host:
 ```bash
 docker run --rm --device /dev/dri/renderD128 --group-add "$(getent group render | cut -d: -f3)" \
-  -e LIBVA_DRIVER_NAME=radeonsi --entrypoint vainfo ghcr.io/blakeblackshear/frigate:0.17.2 | grep H264
+  -e LIBVA_DRIVER_NAME=radeonsi --entrypoint vainfo \
+  ghcr.io/blakeblackshear/frigate:0.18.4@sha256:8fb6d291e58e6ace8bf597a88090b54a4227f01f52573f3c7aec421e3de9821b | grep H264
 ```
 Debe listar perfiles H264 con `VAEntrypointVLD`. Si no lista ninguno, parar: RNF02 no se cumple y la CPU
 tendría que decodificar.
@@ -147,10 +148,17 @@ Comprobar desde `nidavellir` que el certificado es válido para esa dirección:
 ```bash
 B=$(sed -n 's/^FRIGATE_MQTT_HOST=//p' .env)
 openssl s_client -connect "$B:8883" -CAfile /srv/fenrir/config/plataforma-ca.crt \
-  -verify_ip "$B" -verify_return_error </dev/null 2>/dev/null | grep 'Verify return code'   # 0 (ok)
+  -verify_ip "$B" -verify_return_error </dev/null 2>/dev/null | grep -E '^New, TLSv1|Verify return code'
 ```
+Tienen que salir **las dos** líneas: `New, TLSv1.3` (o 1.2) y `Verify return code: 0 (ok)`. La segunda sola no
+prueba nada: `openssl` también la imprime cuando no llegó a haber sesión.
 
 ## Paso 6 — Arranque
+Antes, comprobar que no ha salido una versión de Frigate con los arreglos que faltan (`config-baseline.md`,
+§Cadena de suministro) y que la imagen es la registrada:
+```bash
+docker compose pull && docker image inspect "$(docker compose config --images)" --format '{{index .RepoDigests 0}}'
+```
 ```bash
 cd /srv/apps/fenrir && docker compose up -d
 docker compose logs -f fenrir   # buscar la línea con la contraseña admin generada
@@ -194,7 +202,7 @@ log (certificado autofirmado: aceptar). Cambiar la contraseña desde Settings �
   el comando aborta, `grep -c` devuelve `0` y **el test pasa sin haber mirado nada**: por eso
   aquí se comprueba primero que hay segmento.
   ```bash
-  FFPROBE=/usr/lib/ffmpeg/7.0/bin/ffprobe   # ojo: no está en el PATH
+  FFPROBE=/usr/lib/ffmpeg/8.0/bin/ffprobe   # ojo: no está en el PATH
   seg=$(docker exec fenrir-frigate sh -c 'find /media/frigate/recordings -name "*.mp4" \
         -newermt "-30 minutes" | head -1')
   [ -n "$seg" ] || { echo "SIN SEGMENTOS RECIENTES: el test no prueba nada"; exit 1; }
@@ -260,7 +268,7 @@ reproducirlo. Un respaldo que nunca se ha restaurado no es un respaldo.
 ```mermaid
 flowchart LR
     A[Editar config.yml o compose] --> B[Backup /srv/fenrir/config]
-    B --> C[Revisar release notes si cambia el tag]
+    B --> C[Si cambia el tag: release notes, avisos, escaneo y digest]
     C --> D[docker compose up -d]
     D --> E{UI y camaras OK?}
     E -- si --> F[Verificacion Paso 7]

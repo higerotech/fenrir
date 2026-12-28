@@ -15,7 +15,7 @@ terceros, reutilizando un host que ya existe en la plataforma doméstica.
 
 ## Alcance
 - Incluye:
-  - Despliegue de Frigate 0.17.2 en Docker sobre `nidavellir`, el segundo host de la plataforma (Ubuntu 26.04,
+  - Despliegue de Frigate 0.18.4 en Docker sobre `nidavellir`, el segundo host de la plataforma (Ubuntu 26.04,
     Ryzen 3 2200G, 13,4 GB), con un disco de 1 TB dedicado a las grabaciones (ADR-0009).
   - Integración de 2× TP-Link Tapo C310 vía RTSP (cámaras ONVIF-compatibles), con
     cuenta local de cámara y reserva DHCP en dnsmasq.

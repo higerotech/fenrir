@@ -17,7 +17,7 @@ No se inventan métricas nuevas. Cada SLI de esta fase existe porque ya había u
 comprometido en el charter o una amenaza priorizada en el threat model. Si una métrica no
 traza a ninguna de las dos cosas, no se recolecta.
 
-Frigate 0.17 expone Prometheus en `/api/metrics`, y la plataforma **ya ejecuta Prometheus,
+Frigate expone Prometheus en `/api/metrics`, y la plataforma **ya ejecuta Prometheus,
 Grafana y Alertmanager** en el appliance de red (ADR-0008). Así que casi todos los SLIs salen de una sola fuente sin
 instrumentación propia y sin desplegar nada nuevo: la especificación del job y de las reglas
 está en `deploy/prometheus/`, y se instala en el proyecto que gobierna Prometheus.
@@ -155,7 +155,7 @@ publica en ninguna interfaz.
 
 - **Respaldo obsoleto** (>36 h sin completar, I-7): sin fuente de métrica todavía (ADR-0006).
 - **Servicios vecinos degradados** (I-5): los vigila la plataforma con sus propias alertas.
-- **`frigate/available` = offline** (I-1): llega por MQTT, no por Prometheus.
+- **`frigate/available` distinto de `online`** (I-1; `stopped` es una parada ordenada, `offline` una caída): llega por MQTT, no por Prometheus.
 
 Las reglas se enrutan por el Alertmanager
 que ya existe, que ya sabe entregar a una persona. El Gate 5 deja de depender de construir
