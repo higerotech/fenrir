@@ -4,7 +4,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 06-monitoring
-* **Versión:** 0.7.0
+* **Versión:** 0.8.0
 * **Gate:** 5
 * **SLOs (ref):** métricas de éxito del charter y del PRD
 * **On-call:** Jeremi (único operador; sin rotación)
@@ -26,9 +26,8 @@ Las métricas de host las aporta Thor, el recolector de la plataforma (ADR-0010 
 degrada a los demás servicios (RNF01, ADR-0009)? ¿queda `MemAvailable` sobre 4 GB
 (RNF03)?— **no se pueden responder desde Frigate**, que solo expone su propio proceso.
 
-> Lo que sigue sin fuente de métrica: la **frescura del respaldo** (ADR-0011). El script de HIG-349 anotará en
-> `nidavellir` la hora del último éxito, y el recolector de HIG-355 la publicará. Hasta entonces no se escribe
-> su alerta: no podría dispararse.
+> La **frescura del respaldo** (ADR-0011) también sale de Thor, que ya vigila los demás respaldos del host. Se activa en el
+> Paso 8bis del runbook, tras el primer respaldo correcto.
 
 > **Advertencia de honestidad.** Los umbrales de abajo son los del charter, decididos antes
 > de tener datos. Están marcados como *provisionales* hasta el baseline de 72 h del Gate 4;
@@ -50,7 +49,7 @@ degrada a los demás servicios (RNF01, ADR-0009)? ¿queda `MemAvailable` sobre 4
 | Disponibilidad por cámara | `frigate_camera_fps` > 0 y `frigate/available` | ≥99 % mensual | RF01 | **Provisional** |
 | Retraso detección → MQTT | Marca de tiempo del evento contra la recepción | <3 s | PRD, RF05 | Fijo |
 | Coste de inferencia | `frigate_detector_inference_speed_seconds` | Sin tendencia creciente | ADR-0001 (deuda del detector CPU) | Observar |
-| Frescura del respaldo | Hora del último respaldo verificado, anotada en `nidavellir` (HIG-349) | <36 h | ADR-0011, T8 | Fijo |
+| Frescura del respaldo | `yggdrasil_respaldo_ultimo_exito_timestamp_seconds{respaldo="fenrir"}` | <30 h | ADR-0011, T8 | Fijo |
 | Salud de los servicios vecinos | Alertas de la plataforma sobre `nidavellir` | Sin degradación contra la línea base previa a Fenrir (HIG-342) | ADR-0009 | **Provisional** |
 
 **Error budget.** Con uso doméstico no hay contrato que respetar, así que el presupuesto se
@@ -152,7 +151,8 @@ umbral y su porqué:
 
 **Sin regla en este repositorio**, aunque tienen runbook:
 
-- **Respaldo obsoleto** (>36 h sin completar, I-7): sin fuente de métrica hasta HIG-349 y HIG-355 (ADR-0011).
+- **Respaldo obsoleto** (I-7): lo avisa la plataforma con `RespaldoAtrasado` (>30 h sin completar, llega al móvil) y
+  `RespaldoFallido` (último intento con error, solo en el tablero).
 - **Servicios vecinos degradados** (I-5): los vigila la plataforma con sus propias alertas.
 - **`frigate/available` distinto de `online`** (I-1; `stopped` es una parada ordenada, `offline` una caída): llega por MQTT, no por Prometheus.
 
@@ -233,8 +233,8 @@ en Prometheus. Si quien consume es el host y no el NVR, el NVR es
 la víctima y no la causa. Lo que **no** hay que hacer es subir el `mem_limit` para que deje
 de avisar: ese límite es lo que impide que el OOM killer se lleve otro servicio por delante.
 
-**I-7 · Respaldo obsoleto.** El respaldo lo lanza `nidavellir`: mirar primero el resultado del timer y su
-registro. Las causas probables son que el NAS no responda o no tenga espacio, o que la base no pase
+**I-7 · Respaldo obsoleto.** El respaldo lo lanza `nidavellir`: mirar primero
+`systemctl status fenrir-respaldo` y `journalctl -u fenrir-respaldo`, que dice el motivo. Las causas probables son que el NAS no responda o no tenga espacio, o que la base no pase
 `integrity_check`. Las alertas pendientes se copian solas en el siguiente intento, **pero solo mientras sigan en el
 NVR: hay 14 días** desde la más antigua. **Esta alerta es de las que más importan aunque parezca menor**: un respaldo
 que dejó de correr en silencio da una red de seguridad que no existe. No silenciarla sin arreglar la causa.

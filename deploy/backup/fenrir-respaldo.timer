@@ -1,0 +1,13 @@
+# Instalar en /etc/systemd/system/ (runbook, Paso 8bis).
+[Unit]
+Description=Fenrir: respaldo nocturno
+
+[Timer]
+# Hora de la casa. Detras de los demas respaldos del host, que terminan antes de medianoche.
+OnCalendar=*-*-* 00:30 America/Caracas
+RandomizedDelaySec=5min
+# Sin UPS: si un apagon se come la ventana, corre al volver.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -4,7 +4,7 @@
 * **Fecha:** 2026-12-28
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design
-* **Versión:** 1.0.0
+* **Versión:** 1.1.0 (2026-12-28: la vigilancia la hace Thor, no HIG-355)
 * **ID:** ADR-0011
 * **Supersede / Superseded-by:** Supersede a ADR-0006
 * **Controles OWASP afectados:** A01 (acceso a la copia), A02 (cifrado en reposo), A08 (integridad de la copia)
@@ -49,7 +49,7 @@ sequenceDiagram
     T->>N: Relee el archivo y compara la suma sha256
     alt Coincide
         T->>N: Renombra y borra lo que pasa de su retención
-        T->>T: Anota el éxito y hasta qué alerta llegó
+        T->>T: Anota el éxito y qué alertas copió
     else No coincide o el NAS no responde
         T->>T: Falla sin borrar nada, y la noche siguiente reintenta lo mismo
     end
@@ -62,10 +62,11 @@ sequenceDiagram
 - **La base se copia con `sqlite3 .backup`**, no con `cp` ni `rsync`: sobre una base en uso pueden dejar un fichero roto.
 - **Frigate no depende del NAS.** Ninguna ruta de Frigate está en el NAS, y el script corre aparte, con prioridad baja y
   tiempo máximo. Un NAS colgado bloquea el respaldo, nunca la grabación.
-- **La marca de avance solo se mueve si la copia se verificó.** Una noche fallida se recupera en la siguiente mientras el
+- **Lo copiado se recuerda por el identificador de cada alerta, y solo si la copia se verificó.** Una noche fallida se recupera en la siguiente mientras el
   vídeo siga en el NVR, es decir, hasta 14 días.
 - **La retención se decide por la fecha del nombre**, no por la del fichero, que la pone el reloj del NAS.
-- **El último éxito se anota en `nidavellir`**, y el recolector de HIG-355 lo publica. Más de 36 h sin éxito es una alerta.
+- **El último éxito se anota en `nidavellir`** con el formato que Thor ya lee de los demás respaldos. Más de 30 h sin éxito
+  dispara la alerta que la plataforma ya tiene.
 
 ## Alternativas consideradas
 

@@ -6,7 +6,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 05-deployment
-* **Versión:** 0.3.0
+* **Versión:** 0.4.0
 * **Gate:** 4
 * **Entorno objetivo:** `nidavellir`, Ryzen 3 2200G, Ubuntu Server 26.04 LTS (no enruta). El broker y Prometheus
   están en el appliance de red
@@ -236,13 +236,29 @@ sudo ss -lntup | grep -E ':(8971|8555|8554|5000)[[:space:]]'
 
 ## Paso 8bis — Respaldo cifrado al NAS (ADR-0011)
 
-> **Pendiente de HIG-349.** El script y el timer aún no existen. Hasta entonces Fenrir funciona **sin respaldo**.
-
 1. **Crear el par de claves fuera de `nidavellir`**, en el equipo de Jeremi: `age-keygen -o fenrir-respaldo.key`. La
    privada se guarda en el gestor de contraseñas, con una segunda copia fuera de línea. No pasa por los hosts, el NAS ni git.
-2. **Instalar en `nidavellir` solo la clave pública** (la línea `age1…`), junto con el script y el timer.
-3. **Lanzar el primer respaldo a mano** y pasar T-19, T-20 y S-10. Con T-19 se comprueba también que la clave
-   guardada es la correcta: descubrirlo tras perder el disco es tarde.
+2. **Instalar en `nidavellir` solo la clave pública** (la línea `age1…`), el script y el timer. Desde `deploy/backup/`:
+
+   ```bash
+   sudo apt-get install -y age sqlite3
+   echo 'age1...' | sudo tee /etc/fenrir-respaldo.pub
+   sudo install -m 0755 fenrir-respaldar.sh /usr/local/sbin/
+   sudo install -m 0644 fenrir-respaldo.service fenrir-respaldo.timer /etc/systemd/system/
+   sudo systemctl daemon-reload
+   ```
+
+3. **Lanzar el primer respaldo a mano**: `sudo systemctl start fenrir-respaldo.service` y
+   `journalctl -u fenrir-respaldo`. Debe acabar en `completo`.
+4. **Pasar T-19, T-20 y S-10.** Con T-19 se comprueba también que la clave guardada es la correcta: descubrirlo tras perder
+   el disco es tarde. Cómo abrir una copia está en `deploy/backup/README.md`.
+5. **Activar el timer y la vigilancia.** Thor ya sabe vigilar respaldos: solo hay que añadir
+   `fenrir=/var/lib/fenrir-respaldo/ultimo-exito` a `THOR_RESPALDOS`, en `/etc/default/yggdrasil-thor`. Va después del primer
+   respaldo correcto, porque sin esa marca no hay serie ni alerta.
+
+   ```bash
+   sudo systemctl enable --now fenrir-respaldo.timer
+   ```
 
 Un respaldo que nunca se ha restaurado no es un respaldo.
 

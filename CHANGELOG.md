@@ -11,6 +11,12 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
 
 ## [Unreleased]
 
+### Script de respaldo (2026-12-28)
+
+- **`deploy/backup/fenrir-respaldar.sh` y su timer** (ADR-0011). Sin instalar todavía: necesita Fenrir desplegado y la clave
+  pública. La CI prueba la selección de vídeo, los fallos del NAS, la recuperación y la retención.
+- **La vigilancia la hace Thor**, con las alertas de respaldo que la plataforma ya tiene. El plazo pasa de 36 a 30 h.
+
 ### Respaldo rediseñado (2026-12-28)
 
 - **ADR-0011 sustituye a ADR-0006:** `nidavellir` enviará cada noche al NAS una copia cifrada con la configuración, los
