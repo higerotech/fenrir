@@ -6,3 +6,6 @@ deploy/mosquitto/passwd
 *token.json
 spikes/blinkpy/.venv/
 __pycache__/
+
+# Dependencias del validador de diagramas (CI)
+node_modules/
