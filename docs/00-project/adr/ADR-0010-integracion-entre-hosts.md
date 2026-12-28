@@ -4,7 +4,7 @@
 * **Fecha:** 2026-12-27
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design
-* **Versión:** 1.1.0 (2026-12-27: valor `stopped` de Frigate 0.18, HIG-340)
+* **Versión:** 1.2.0 (2026-12-27: valor `stopped` de Frigate 0.18, HIG-340; métricas de host con Thor, HIG-345)
 * **ID:** ADR-0010
 * **Supersede / Superseded-by:** sustituye el apartado **Red** de ADR-0008; el resto de ADR-0008 sigue vigente
 * **Controles OWASP afectados:** A01 (cuenta MQTT de solo escritura), A02 (el 5000 sigue sin publicarse), A04
@@ -60,6 +60,13 @@ autoridad, con otro nombre, sin TLS en el 8883 y con su usuario en el 1883.
 **Lo que sigue en claro, aceptado por escrito:** las métricas, que no llevan credenciales ni recuento de detecciones, y
 el vídeo RTSP de las cámaras, que muestra la presencia en casa a quien pueda escuchar esa parte de la red.
 
+**4. Métricas de host: las publica Thor, sin `node_exporter`** (HIG-345; sustituye lo que decía ADR-0008).
+
+- Thor es el recolector de la plataforma. Ya corre en `nidavellir`, ya lo lee Prometheus y solo admite al appliance. Se
+  le añaden CPU, memoria y swap.
+- `node_exporter` queda descartado: otro contenedor, con la raíz del host montada, para cuatro datos.
+- **Límite que se acepta:** una muestra por minuto y solo las series de la tabla. Basta para medias de 15 min y de 24 h.
+
 ### Contrato de tópicos
 
 | Tópico | Contenido | Retenido | Consumidor |
@@ -78,6 +85,9 @@ Frigate publica más tópicos bajo `frigate/#`. No forman parte del contrato: us
 | `frigate_storage_used_bytes`, `frigate_storage_total_bytes` | Frigate | T1 |
 | `frigate_cpu_usage_percent` y `frigate_mem_usage_percent`, solo del sistema completo | Frigate | Diagnóstico |
 | `fenrir_cpu_usage_seconds_total`, `fenrir_memory_bytes`, `fenrir_memory_limit_bytes` | cgroup | RNF01, RNF03 |
+| `host:cpu_pct:5m{host="nidavellir"}` | Thor y una regla de la plataforma | RNF01, CPU del host |
+| `yggdrasil_memoria_disponible_bytes`, `yggdrasil_swap_usado_bytes` | Thor | RNF03 |
+| `yggdrasil_fs_libre_bytes`, `yggdrasil_fs_tamano_bytes` | Thor | T1 |
 | `fenrir_up` | Recolector | `FenrirCaido` |
 | `fenrir_recolector_timestamp_seconds` | Recolector | Detectar un fichero viejo |
 

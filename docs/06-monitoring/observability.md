@@ -4,7 +4,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 06-monitoring
-* **Versión:** 0.5.0
+* **Versión:** 0.6.0
 * **Gate:** 5
 * **SLOs (ref):** métricas de éxito del charter y del PRD
 * **On-call:** Jeremi (único operador; sin rotación)
@@ -22,8 +22,7 @@ Grafana y Alertmanager** en el appliance de red (ADR-0008). Así que casi todos 
 instrumentación propia y sin desplegar nada nuevo: la especificación del job y de las reglas
 está en `deploy/prometheus/`, y se instala en el proyecto que gobierna Prometheus.
 
-Las métricas de host las aportará `node_exporter` (`deploy/prometheus/node-exporter.compose.yml`),
-especificado pero **nunca instalado**. Hace falta porque las dos preguntas que deciden si se sostiene —¿la CPU
+Las métricas de host las aporta Thor, el recolector de la plataforma (ADR-0010 §4). Hacen falta porque las dos preguntas que deciden si se sostiene —¿la CPU
 degrada a los demás servicios (RNF01, ADR-0009)? ¿queda `MemAvailable` sobre 4 GB
 (RNF03)?— **no se pueden responder desde Frigate**, que solo expone su propio proceso.
 
@@ -42,13 +41,13 @@ degrada a los demás servicios (RNF01, ADR-0009)? ¿queda `MemAvailable` sobre 4
 | SLI | Fuente | SLO | Origen | Estado |
 |---|---|---|---|---|
 | Latencia de vista en vivo | Cronometrado (T-06/T-07) | ≤2 s en LAN y por WireGuard | Charter, RF04 | Fijo |
-| CPU del contenedor de Fenrir | Contador de CPU del contenedor (HIG-345) | RNF01 | RNF01, T2 | **Provisional** |
-| CPU del host | Métricas de host (HIG-345) | RNF01. Sola no culpa al NVR: el host ya pasa del 50 % a ratos sin Fenrir | RNF01, ADR-0009 | **Provisional** |
+| CPU del contenedor de Fenrir | `fenrir_cpu_usage_seconds_total` (HIG-355) | RNF01 | RNF01, T2 | **Provisional** |
+| CPU del host | `host:cpu_pct:5m`, media de 24 h | RNF01. Sola no culpa al NVR: el host ya pasa del 50 % a ratos sin Fenrir | RNF01, ADR-0009 | **Provisional** |
 | Frames sin analizar | `frigate_skipped_fps` | RNF01 | RNF01, T2 (canario del detector) | **Provisional** |
 | Ocupación del media store | `frigate_storage_used_bytes / frigate_storage_total_bytes` | <90 % | Charter, T1 | Fijo |
 | Memoria del contenedor Frigate | `frigate_mem_usage_percent` + `docker stats` | <80 % de su `mem_limit` de 3 GB | RNF03, T7 | Fijo |
-| Memoria disponible del host | `node_memory_MemAvailable_bytes` | ≥4 GB con el NVR en marcha | RNF03, T7 | **Provisional** |
-| Swap del host | `node_memory_Swap{Total,Free}_bytes` | 0 en régimen normal. **Aviso**: es swap del host, no atribuido al NVR; atribuir exige `docker stats` | RNF03 | Fijo |
+| Memoria disponible del host | `yggdrasil_memoria_disponible_bytes` | ≥4 GB con el NVR en marcha | RNF03, T7 | **Provisional** |
+| Swap del host | `yggdrasil_swap_usado_bytes` | Sin crecer por el NVR; el host ya usa unos 57 MB sin él. **Aviso**: es swap del host, no atribuido al NVR; atribuir exige `docker stats` | RNF03 | Fijo |
 | Disponibilidad por cámara | `frigate_camera_fps` > 0 y `frigate/available` | ≥99 % mensual | RF01 | **Provisional** |
 | Retraso detección → MQTT | Marca de tiempo del evento contra la recepción | <3 s | PRD, RF05 | Fijo |
 | Coste de inferencia | `frigate_detector_inference_speed_seconds` | Sin tendencia creciente | ADR-0001 (deuda del detector CPU) | Observar |
@@ -117,7 +116,7 @@ solo se anota **dónde se engancha la telemetría** (regla anti-ruido: un objeto
 | Contenedor `fenrir-frigate` | Métricas Prometheus | Recolector local que escribe `fenrir.prom`; Thor lo sirve solo al appliance (ADR-0010) | La del TSDB de Prometheus |
 | Contenedor `fenrir-frigate` | Eventos y disponibilidad | MQTT `frigate/#` en el broker del appliance, a través de la LAN | Igual que los eventos |
 | Contenedor `fenrir-frigate` | Logins fallidos de la UI (A09) | `docker logs fenrir-frigate` | 30 MB por rotación (3×10 MB) |
-| `nidavellir` | CPU, carga, memoria, swap y sistemas de ficheros | `node_exporter` o el recolector que ya use la plataforma: se decide en HIG-345 | La del TSDB |
+| `nidavellir` | CPU, memoria, swap y sistemas de ficheros | Thor, una vez por minuto (ADR-0010 §4) | La del TSDB |
 | `/srv/fenrir` | Ocupación, desde dos vantajes | `frigate_storage_*` y la métrica de host del disco dedicado. **Si discrepan, algo está montado distinto de lo que la documentación asume** | La del TSDB |
 | `/srv/fenrir` | Ocupación | Métrica de storage; `df -h` como respaldo | Manual |
 
@@ -139,15 +138,16 @@ publica en ninguna interfaz.
 | `CpuNvrAlta` | CPU de la máquina, vista por Frigate, >70 % durante 15 min | Media | RNF01 | I-3 |
 | `FenrirMemoriaAlta` | `frigate_mem_usage_percent` >80 % durante 15 min | Media | RNF03, T7 | I-6 |
 
-**Del host**, las 7 de `deploy/prometheus/host-rules.yml`, que necesitan `node_exporter`:
+**Del host**, 7. Viven y se prueban en la plataforma (`host-alertas.yml` de `higerotech/yggdrasil`); aquí queda el
+umbral y su porqué:
 
 | Alerta | Condición | Severidad | Traza | Runbook |
 |---|---|---|---|---|
-| `HostMemoriaBaja` | `MemAvailable` <4 GB durante 15 min | Media | RNF03, T7 | I-6 |
-| `HostMemoriaCritica` | `MemAvailable` <1,5 GB durante 5 min | **Crítica** | RNF03, T7 | I-6 |
-| `HostSwapEnUso` | Swap >256 MB durante 15 min | Media | RNF03 | I-6 |
-| `HostCpuSostenida` | CPU >50 % durante 15 min | Media | RNF01 | I-3 |
-| `HostCargaAlta` | Carga a 15 min >1,5 por hilo durante 15 min | Media | RNF01 | I-3 |
+| `HostMemoriaBaja` | `MemAvailable` <4 GiB durante 15 min | Media | RNF03, T7 | I-6 |
+| `HostMemoriaCritica` | `MemAvailable` <1,5 GiB durante 5 min | **Crítica** | RNF03, T7 | I-6 |
+| `HostSwapEnUso` | Swap >256 MiB durante 15 min | Media | RNF03 | I-6 |
+| `HostCpuSobrePresupuesto` | CPU >50 % de media en 24 h, durante 1 h | Media | RNF01 | I-3 |
+| `HostCpuSaturada` | CPU >85 % durante 30 min | Media | T2 | I-3 |
 | `RaizHostAlta` | Raíz con <15 % libre durante 15 min | Media | T1 | I-2 |
 | `RaizHostCritica` | Raíz con <8 % libre durante 5 min | **Crítica** | T1 | I-2 |
 
@@ -162,9 +162,11 @@ que ya existe, que ya sabe entregar a una persona. El Gate 5 deja de depender de
 un notificador. Sigue en pie el criterio: una alerta que solo escribe en un log **no cumple
 el Gate 5** — si nadie la ve, no es una alerta.
 
-**Las reglas todavía llevan los umbrales del appliance.** `CpuNvrAlta` (70 %) y `HostCpuSostenida`
-(50 % en 15 min) no coinciden con RNF01, y las de la raíz del host no vigilan el disco dedicado.
-Se ajustan a `nidavellir` en HIG-345 y HIG-355, antes de instalarlas.
+**Por qué la CPU del host avisa por la media de 24 h.** Es la ventana de RNF01. Con 15 min avisaría sin Fenrir: el host
+ya pasa a ratos del 50 %. La alerta de carga se retira, porque repetía lo que dice la de CPU.
+
+**Las reglas del NVR todavía llevan los umbrales del appliance.** `CpuNvrAlta` (70 %) no coincide con RNF01. Se ajustan
+en HIG-355, antes de instalarlas.
 
 **Por qué el disco avisa al 85 % y no al 90 % del charter.** El umbral nació cuando `/srv` compartía
 volumen con la raíz del appliance. Con el disco dedicado de ADR-0009 llenarlo solo para al NVR, y se
@@ -208,7 +210,7 @@ continua o mover el media store a un disco mayor. **No borrar a mano** salvo eme
 base de datos quedaría desincronizada de los archivos.
 
 **I-3 · Detector saturado o CPU alta.** Primero **atribuir**, que ahora se puede: comparar la
-CPU del host (`node_cpu_seconds_total`) con la de Frigate (`frigate_cpu_usage_percent`). Si
+CPU del host (`host:cpu_pct:5m`) con la de Frigate (`frigate_cpu_usage_percent`). Si
 el host está alto y Frigate no, el NVR es la víctima y no la causa, y tocar `detect.fps` no
 arregla nada. Confirmado que es el NVR, palancas en el orden de ADR-0009: (1) `detect.fps`
 de 5 a 4; (2) reducir objetos rastreados (quitar `cat`/`dog`, que sirven de poco y cuestan

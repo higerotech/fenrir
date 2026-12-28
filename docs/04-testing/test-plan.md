@@ -159,18 +159,18 @@ la última columna. Un caso sin evidencia **no cuenta como aprobado**.
 | T-08 | RF05 | `mosquitto_sub -u <usuario-lector> -t 'frigate/#' -v` mientras se dispara T-04 | Llega `frigate/events` con el objeto, retraso <3 s | |
 | T-09 | RF05 | Detener el contenedor `fenrir-frigate` con el `sub` abierto | `frigate/available` pasa a `stopped` con `docker stop` y a `offline`, por LWT, con `docker kill` | |
 | T-10 | RNF02 | Uso del motor de vídeo de la iGPU AMD durante la grabación (herramienta por fijar en HIG-342) | Uso >0 %: decodifica la iGPU, no la CPU | |
-| T-11 | RNF01 | 15 min con detección activa para la CPU del contenedor, y 24 h para la del host. Consultar las dos series en Prometheus | Contenedor ≤1,4 núcleos y host ≤50 %. Las dos series permiten **atribuir**: si el host sube y Frigate no, el NVR no es la causa | |
+| T-11 | RNF01 | 15 min con detección activa para la CPU del contenedor, y 24 h para la del host: `avg_over_time(host:cpu_pct:5m{host="nidavellir"}[24h])`. Consultar las dos series en Prometheus | Contenedor ≤1,4 núcleos y host ≤50 %. Las dos series permiten **atribuir**: si el host sube y Frigate no, el NVR no es la causa | |
 | T-12 | RNF01 | Frames sin analizar en cada cámara durante los 15 min de T-11 | ≤1 % en cada una. Por encima, el detector no da abasto: canario de T2 | |
 | T-13 | SR06 | `ffprobe -show_streams -select_streams a` sobre un segmento nuevo | Cero streams de audio | |
 | T-14 | RF02 | Al día 6: buscar el segmento continuo más antiguo | Nada anterior a 5 días, el disco no crece sin límite | |
 | T-15 | RF02 | Al día 15: revisar alertas y snapshots antiguos | Nada anterior a 14 días | |
 | T-16 | — | Exportar un clip desde la UI | El archivo exportado existe y se reproduce | |
-| T-17 | RNF03 | Durante los 15 min de T-11: `frigate_mem_usage_percent` y `node_memory_MemAvailable_bytes` en Prometheus | Frigate <80 % de sus 3 GB; `MemAvailable` ≥4 GB; swap en 0. Con historial, no una foto | |
+| T-17 | RNF03 | Durante los 15 min de T-11: `frigate_mem_usage_percent`, `yggdrasil_memoria_disponible_bytes` y `yggdrasil_swap_usado_bytes` en Prometheus | Frigate <80 % de sus 3 GB; `MemAvailable` ≥4 GB; el swap no crece respecto a antes de T-11. Con historial, no una foto | |
 | T-18 | RNF03 | Tras T-16 (exportar un clip largo): `docker exec fenrir-frigate df -h /tmp/cache` | El `tmpfs` se drena tras el export y no queda ocupado | |
 | T-23 | ADR-0008 | Tras dar de alta al usuario `frigate`, comprobar que **los clientes MQTT que ya existían siguen conectando** | Ninguno pierde acceso. `mosquitto_passwd -c` habría borrado el fichero entero, y este caso es el que lo detecta |
 | T-24 | ADR-0008 | `docker exec fenrir-frigate ffmpeg -hwaccel vaapi -hwaccel_device /dev/dri/renderD128 -i ... -f null -` y uso de la iGPU durante la grabación | Sin *permission denied*. Sin `group_add`, VAAPI falla y Frigate cae a CPU sin decirlo claramente |
 | T-25 | ADR-0008 | En Prometheus: `up{job="fenrir"}` y una consulta a `frigate_camera_fps` | El target aparece *up* y las métricas llegan, **sin haber publicado el 5000** |
-| T-26 | ADR-0008 | `up{job="jord"}` y `node_memory_MemAvailable_bytes` | node_exporter responde y las métricas de host llegan |
+| T-26 | ADR-0010 | `host:cpu_pct:5m{host="nidavellir"}` y `yggdrasil_memoria_disponible_bytes{host="nidavellir"}` | Las dos tienen datos de los últimos 5 min |
 | T-27 | T1 | Comparar `frigate_storage_used_bytes/total` con la métrica de host del disco montado en `/srv/fenrir`. Después, arrancar con el disco desmontado | **Las dos deben coincidir** y ser las del disco de 1 TB, no las de la raíz. Sin el disco montado, Fenrir no arranca |
 | T-19 | ADR-0006 | Lanzar la tarea del NAS; luego **restaurar** un archivo cualquiera desde el NAS y reproducirlo | El respaldo completa, y el archivo restaurado se reproduce. Un respaldo nunca restaurado no es un respaldo | |
 | T-20 | ADR-0006 | Apagar el NAS y dejar el NVR 30 min | Grabación, vivo y eventos siguen sin inmutarse: el host no monta nada del NAS | |
