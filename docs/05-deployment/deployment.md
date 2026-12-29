@@ -6,7 +6,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 05-deployment
-* **Versión:** 0.4.0
+* **Versión:** 0.4.1
 * **Gate:** 4
 * **Entorno objetivo:** `nidavellir`, Ryzen 3 2200G, Ubuntu Server 26.04 LTS (no enruta). El broker y Prometheus
   están en el appliance de red
@@ -55,7 +55,7 @@ C4Deployment
 
 ## Paso 0 — Prerrequisitos (HITL antes de ejecutar)
 - [ ] Disco dedicado de 1 TB instalado y montado en `/srv/fenrir` (HIG-342).
-- [ ] Cámaras con IP reservada, cuenta propia y micrófono apagado (Paso 1, HIG-341).
+- [x] Cámaras con IP reservada, cuenta propia y micrófono apagado (Paso 1, HIG-341). Hecho el 2026-12-28.
 - [ ] Credenciales de las cámaras rotadas y su salida a internet cortada (HIG-351).
 - [ ] Usuario `frigate` en el broker (HIG-344) y puerto 8883 con TLS (HIG-365).
 - [ ] IP LAN de `nidavellir` fija: es `FRIGATE_LAN_IP`, el bind de los puertos **y** el candidate de WebRTC.
@@ -72,20 +72,21 @@ Las IPs, MACs y contraseñas van al `.env`: **no se escriben en el repo**.
    dhcp-host=<MAC-CAM-1>,<IP-CAM-1>,cam-01
    dhcp-host=<MAC-CAM-2>,<IP-CAM-2>,cam-02
    ```
-5. Verificación desde `nidavellir`, con el `.env` del Paso 4 ya relleno. Se prueba dentro de la imagen de
-   Frigate, que trae `ffprobe`. Repetir con `CAM2`:
+5. Guardar las cuentas y probar el vídeo desde `nidavellir`, con `deploy/camaras/fenrir-camaras.sh`. Pide cada
+   contraseña sin mostrarla, la deja en `/etc/fenrir-camaras.env` (root, 600) y prueba los dos flujos dentro de
+   la imagen de Frigate, que trae `ffprobe`:
    ```bash
-   cd /srv/apps/fenrir; IMG=$(docker compose config --images)
-   for s in stream1 stream2; do
-     docker run --rm --env-file .env -e S=$s --entrypoint sh "$IMG" -c \
-       '/usr/lib/ffmpeg/8.0/bin/ffprobe -v error -rtsp_transport tcp \
-        -show_entries stream=codec_type,codec_name,width,height -of csv \
-        "rtsp://$FRIGATE_CAM1_USER:$FRIGATE_CAM1_PASSWORD@$FRIGATE_CAM1_IP:554/$S" 2>&1 | sed "s#//.*@#//***@#"'
-   done
+   sudo install -m 755 fenrir-camaras.sh /usr/local/sbin/fenrir-camaras
+   # una sola vez, con las IP reservadas:
+   printf 'FRIGATE_CAM1_IP=%s\nFRIGATE_CAM2_IP=%s\n' <IP-CAM-1> <IP-CAM-2> | sudo sh -c 'umask 077; cat > /etc/fenrir-camaras.env'
+   sudo fenrir-camaras          # pide las cuentas y prueba; sirve igual para rotarlas
+   sudo fenrir-camaras probar   # solo prueba
    ```
    Debe reportar h264, **2304x1296** (stream1) y 640x360 (stream2). El 1920x1080 que
    suponia el diseno no es lo que dan estas C310: medido el 2026-09-09 sobre un
    segmento ya grabado.
+   También sale una pista `pcm_alaw`, aunque el micrófono esté apagado: la cámara la anuncia y manda silencio.
+   Comprobado el 2026-12-28 con `volumedetect`: −72,2 dB de media y de máximo en las dos. Frigate no la graba (SR06).
 
 ## Paso 2 — Comprobar el host
 Docker y Compose ya están en `nidavellir`, que los comparte con otros servicios: no se reinstalan ni se
@@ -122,6 +123,8 @@ tendría que decodificar.
 sudo install -d -o "$USER" /srv/apps/fenrir && cd /srv/apps/fenrir
 # copiar aquí docker-compose.yml, .env.example y frigate/config.yml, de deploy/, y plataforma-ca.crt
 cp .env.example .env && chmod 600 .env && nano .env   # rellenar los valores reales
+# las seis FRIGATE_CAM* ya están en /etc/fenrir-camaras.env (Paso 1): sustituyen a las del ejemplo
+(umask 077; { grep -v '^FRIGATE_CAM' .env; sudo cat /etc/fenrir-camaras.env; } > .env.nuevo) && mv .env.nuevo .env
 sudo cp config.yml plataforma-ca.crt /srv/fenrir/config/
 ```
 - `config.yml` es `deploy/frigate/config.yml` y no lleva IPs ni credenciales: entran por variables `FRIGATE_*`.

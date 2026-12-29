@@ -11,6 +11,12 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
 
 ## [Unreleased]
 
+### Cámaras preparadas (2026-12-28)
+
+- **Las dos C310 tienen IP reservada, cuenta propia y micrófono apagado** (HIG-341). Vídeo comprobado desde `nidavellir`:
+  H.264 a 2304×1296 y 640×360. Las reservas viven en el `dnsmasq` del appliance, no en el repo.
+- **`deploy/camaras/fenrir-camaras.sh`** pide las cuentas sin mostrarlas y prueba el vídeo. Ya instalado.
+
 ## [0.5.0] - 2026-12-28
 
 **Fenrir cambia de nombre y de host, y queda listo para desplegarse.** Reúne lo ocurrido desde septiembre: el arranque
