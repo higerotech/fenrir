@@ -11,6 +11,12 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-28
+
+**Fenrir cambia de nombre y de host, y queda listo para desplegarse.** Reúne lo ocurrido desde septiembre: el arranque
+real en el primer host, su retirada por falta de CPU y el rediseño para `nidavellir`. No cierra ningún gate: los Gates 2
+a 5 siguen abiertos porque su evidencia exige el sistema corriendo, y hoy Fenrir no está desplegado en ningún host.
+
 ### Script de respaldo (2026-12-28)
 
 - **`deploy/backup/fenrir-respaldar.sh` y su timer** (ADR-0011). Sin instalar todavía: necesita Fenrir desplegado y la clave
@@ -584,7 +590,8 @@ de abuso, threat assessment inicial y datos clasificados.
 - Audio deshabilitado por defecto: Florida §934.03 exige consentimiento de todas las partes.
 - Blink Mini fuera de alcance: protocolo cloud propietario, sin RTSP/ONVIF.
 
-[Unreleased]: https://github.com/higerotech/fenrir/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/higerotech/fenrir/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/higerotech/fenrir/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/higerotech/fenrir/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/higerotech/fenrir/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/higerotech/fenrir/compare/v0.1.0...v0.2.0

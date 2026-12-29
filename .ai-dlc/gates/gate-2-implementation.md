@@ -18,9 +18,9 @@
 - [ ] Secretos (A02): escaneo del repo (`gitleaks detect`) limpio; `.env` ignorado
 - [x] **HITL**: Jeremi acepta los CVEs residuales de la imagen (al fusionar el PR de HIG-340)
 
-Al aprobar: cortar el siguiente MINOR (previsto `0.5.0`).
+Al aprobar: cortar el siguiente MINOR (previsto `0.6.0`).
 
 > El número no se fija de antemano. `0.3.0` se consumió el 2026-09-08 con el presupuesto de
-> memoria y `0.4.0` el 2026-09-09 con la integración en la plataforma del host: dos cambios
-> entre gates. Reservar un número fijo asumía que entre gates no se publica nada, y ya van
-> dos veces que resulta falso.
+> memoria, `0.4.0` el 2026-09-09 con la integración en la plataforma del host y `0.5.0` el
+> 2026-12-28 con el cambio de nombre y de host: tres cambios entre gates. Reservar un número
+> fijo asumía que entre gates no se publica nada, y ya van tres veces que resulta falso.
