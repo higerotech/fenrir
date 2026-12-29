@@ -45,16 +45,17 @@ gitGraph
    commit id: "docs: gates 0-1 + deploy" tag: "v0.2.0"
    commit id: "feat: presupuesto de memoria" tag: "v0.3.0"
    commit id: "feat: integracion con la plataforma del host" tag: "v0.4.0"
+   commit id: "feat: rediseno para nidavellir" tag: "v0.5.0"
    branch feature/gate-2-baseline
    commit id: "fix: config version 0.17-0"
    commit id: "sec: bind LAN + sin audio"
    checkout main
-   merge feature/gate-2-baseline tag: "v0.5.0"
+   merge feature/gate-2-baseline tag: "v0.6.0"
    branch feature/gate-3-verificacion
    commit id: "test: plan de aceptacion"
    commit id: "test: evidencias del despliegue"
    checkout main
-   merge feature/gate-3-verificacion tag: "v0.6.0"
+   merge feature/gate-3-verificacion tag: "v0.7.0"
    commit id: "deploy: runbook ejecutado" tag: "v1.0.0"
    branch feature/gate-5-observabilidad
    commit id: "ops: alertas en Prometheus"
@@ -64,7 +65,7 @@ gitGraph
 
 Una rama por gate, vida corta, merge a `main` al aprobar el gate y tag SemVer que coincide
 con el corte del `CHANGELOG`. Los cambios entre gates que añadan requisitos o controles
-también cortan su MINOR: por eso `v0.3.0` y `v0.4.0` no pertenecen a ningún gate.
+también cortan su MINOR: por eso `v0.3.0`, `v0.4.0` y `v0.5.0` no pertenecen a ningún gate.
 
 ### Cómo se corta una versión
 
@@ -93,9 +94,9 @@ exigir aprobaciones, este procedimiento deja de funcionar solo y habrá que revi
 
 Dos reglas que se ganaron su sitio con los hechos:
 
-- **Los gates reservan *el siguiente* MINOR, no un número fijo.** `0.3.0` y `0.4.0` se
+- **Los gates reservan *el siguiente* MINOR, no un número fijo.** `0.3.0`, `0.4.0` y `0.5.0` se
   consumieron con cambios entre gates. Fijar el número por adelantado asumía que entre gates
-  no se publica nada, y ya falló dos veces.
+  no se publica nada, y ya falló tres veces.
 - **El tag apunta al commit del corte, no a `main` sin más.** Un tag publicado no se mueve,
   así que no se clava sobre un commit cuyo CHANGELOG todavía dice `[Unreleased]`.
 
