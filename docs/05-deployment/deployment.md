@@ -121,7 +121,14 @@ sudo systemctl daemon-reload && sudo mount /srv/fenrir-red
 sudo mkdir -p /srv/fenrir/config && sudo ln -s /srv/fenrir-red/media /srv/fenrir/media
 ```
 `media` tiene que ser un **enlace**, no un punto de montaje: sin el NFS queda roto y Docker se niega a arrancar.
-Al arrancar el host, Docker debe esperar al montaje: un drop-in de `docker.service` con `After=remote-fs.target`.
+Al arrancar el host, Docker debe esperar al montaje. El drop-in apunta al propio montaje y no a `remote-fs.target`, porque
+con `nofail` systemd no ordena el uno antes que el otro:
+```ini
+# /etc/systemd/system/docker.service.d/espera-nfs.conf, y después `systemctl daemon-reload`
+[Unit]
+Wants=srv-fenrir\x2dred.mount
+After=srv-fenrir\x2dred.mount
+```
 
 Comprobar que la iGPU decodifica H.264 con el driver que trae la imagen, sin instalar nada en el host:
 ```bash

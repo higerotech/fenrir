@@ -11,6 +11,12 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
 
 ## [Unreleased]
 
+### Fenrir en marcha en `nidavellir` (2027-01-01)
+
+- **Desplegado y grabando las dos cámaras** en el almacén temporal, sin audio y con MQTT por TLS. Faltan la prueba de reinicio,
+  el dato de 24 h y el respaldo: el Gate 4 sigue abierto.
+- **Corregido en el runbook:** la espera de Docker al almacén apuntaba a `remote-fs.target` y no servía con `nofail`.
+
 ### Almacén temporal y ajustes de la primera prueba (2027-01-01)
 
 - **Mientras llega el disco, el vídeo se graba en 500 GB reservados del SSD del appliance**, por NFS (ADR-0009, HIG-342).
