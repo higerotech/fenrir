@@ -63,7 +63,7 @@ sequenceDiagram
 - **Frigate no depende del NAS.** Ninguna ruta de Frigate está en el NAS, y el script corre aparte, con prioridad baja y
   tiempo máximo. Un NAS colgado bloquea el respaldo, nunca la grabación.
 - **Lo copiado se recuerda por el identificador de cada alerta, y solo si la copia se verificó.** Una noche fallida se recupera en la siguiente mientras el
-  vídeo siga en el NVR, es decir, hasta 14 días.
+  vídeo siga en el NVR, es decir, hasta 30 días.
 - **La retención se decide por la fecha del nombre**, no por la del fichero, que la pone el reloj del NAS.
 - **El último éxito se anota en `nidavellir`** con el formato que Thor ya lee de los demás respaldos. Más de 30 h sin éxito
   dispara la alerta que la plataforma ya tiene.
@@ -83,7 +83,7 @@ sequenceDiagram
 - Positivas: la muerte del disco deja de borrar las alertas. Se pierden, como mucho, las posteriores a la última copia y
   el continuo.
 - **Límite conocido:** el NAS está en la misma casa. Esto no cubre un robo o un incendio que se lleve los dos equipos.
-- **Amplía la vida del vídeo:** una alerta dura 14 días en el NVR y 30 en el NAS, y lo que se borra a mano en Frigate sigue
+- **Amplía la vida del vídeo:** una alerta dura 30 días en el NVR y otros tantos en el NAS desde que se copia, y lo que se borra a mano en Frigate sigue
   en la copia hasta que caduca. Es el precio de tener respaldo, y por eso va cifrado y con caducidad.
 - La copia no se ve en la interfaz de Frigate: recuperar una alerta es descifrar un archivo y abrir los vídeos.
 - **Condición de revisión:** si las alertas de 30 días pasan de 150 GB, o el NAS baja de 200 GB libres, se recorta su

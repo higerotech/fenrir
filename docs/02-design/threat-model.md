@@ -4,7 +4,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design
-* **Versión:** 0.3.0
+* **Versión:** 0.3.1
 * **Gate:** 1
 * **Alcance:** NVR (Frigate + media) sobre `nidavellir`, host compartido con otros servicios, y su usuario en el broker
   MQTT de la plataforma (ADR-0008)
@@ -58,7 +58,7 @@ quadrantChart
 | ID | Amenaza | D | R | E | A | D | Score | Control / ADR |
 |---|---|---|---|---|---|---|---|---|
 | T1 | Grabación llena el disco. Con el **disco dedicado** de ADR-0009 se para el NVR, no el host. Vuelve a afectar a todo el host si el disco no se monta y Fenrir graba en la raíz, así que sin montaje no debe arrancar (HIG-342). **Escala a memoria**: el `tmpfs` es donde aterrizan los segmentos antes de pasar al disco, así que un disco lleno impide drenar la caché y esta crece hacia su techo de 954 MiB en RAM (ver T7) | 4 | 9 | 8 | 4 | 6 | 6.2 | Retención + purga (config.yml); disco dedicado; rotación de logs json-file; `mem_limit` acota el desbordamiento; alerta watermark (runbook §7) |
-| T2 | Detector satura CPU y degrada los demás servicios de `nidavellir`, o deja frames sin analizar | 5 | 8 | 7 | 6 | 7 | 6.6 | `cpus: 2.0`; detect 5 fps sub-stream + VAAPI; RNF01 medido en el Gate 3; ADR-0009 |
+| T2 | Detector satura CPU y degrada los demás servicios de `nidavellir`, o deja frames sin analizar | 5 | 8 | 7 | 6 | 7 | 6.6 | `cpus: 2.0`; detect 4 fps sub-stream + VAAPI; RNF01 medido en el Gate 3; ADR-0009 |
 | T5 | Puertos NVR expuestos a WAN por error | 9 | 3 | 4 | 9 | 5 | 6.0 | Bind explícito a `${FRIGATE_LAN_IP}` en compose (Docker hace DNAT y **no** pasa por `input`, así que el default-drop por sí solo no basta) + reglas `DOCKER-USER`; verificación §8 del runbook |
 | T6 | API 5000 sin auth alcanzable en LAN | 8 | 4 | 6 | 6 | 6 | 6.0 | Puerto no mapeado en compose; solo 8971 autenticado. El 8554, que serviría el vídeo sin contraseña, tampoco se publica (S-14) |
 | T7 | Agotamiento de memoria del host: el OOM killer del kernel elige víctima por heurística y puede matar otro servicio de la plataforma en vez de Frigate | 6 | 3 | 3 | 6 | 5 | 4.6 | `mem_limit` acota el contenedor: mata Docker a Frigate, no el kernel a un vecino (RNF03); alerta de `MemAvailable` |

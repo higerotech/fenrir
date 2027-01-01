@@ -4,7 +4,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 04-testing
-* **Versión:** 0.5.0
+* **Versión:** 0.5.1
 * **Gate:** 3
 * **Alcance de prueba:** sistema desplegado en `nidavellir` (no hay unidades que probar)
 * **Requisitos cubiertos:** RF01–RF05, RNF01–RNF03, SR01–SR06, abusos A1–A6, ADR-0011
@@ -163,7 +163,7 @@ la última columna. Un caso sin evidencia **no cuenta como aprobado**.
 | T-12 | RNF01 | Frames sin analizar en cada cámara durante los 15 min de T-11 | ≤1 % en cada una. Por encima, el detector no da abasto: canario de T2 | |
 | T-13 | SR06 | `ffprobe -show_streams -select_streams a` sobre un segmento nuevo | Cero streams de audio | |
 | T-14 | RF02 | Al día 6: buscar el segmento continuo más antiguo | Nada anterior a 5 días, el disco no crece sin límite | |
-| T-15 | RF02 | Al día 15: revisar alertas y snapshots antiguos | Nada anterior a 14 días | |
+| T-15 | RF02 | Al día 31: revisar eventos y snapshots antiguos | Nada anterior a 30 días | |
 | T-16 | — | Exportar un clip desde la UI | El archivo exportado existe y se reproduce | |
 | T-17 | RNF03 | Durante los 15 min de T-11: `frigate_mem_usage_percent`, `yggdrasil_memoria_disponible_bytes` y `yggdrasil_swap_usado_bytes` en Prometheus | Frigate <80 % de sus 3 GB; `MemAvailable` ≥4 GB; el swap no crece respecto a antes de T-11. Con historial, no una foto | |
 | T-18 | RNF03 | Tras T-16 (exportar un clip largo): `docker exec fenrir-frigate df -h /tmp/cache` | El `tmpfs` se drena tras el export y no queda ocupado | |
@@ -211,7 +211,7 @@ no deben ocurrir nunca:
 | Grabando | Cierre sin detección | Continuo | T-03 | Sí |
 | Grabando | Solapa una detección | Evento | T-04 | Sí |
 | Continuo | Pasan 5 días | Purgado | T-14 | Sí |
-| Evento | Pasan 14 días | Purgado | T-15 | Sí |
+| Evento | Pasan 30 días | Purgado | T-15 | Sí |
 | Evento | Jeremi exporta | Exportado | T-16 | Sí |
 | **Evento** | **Pasan 5 días** | **Purgado** | T-15 lo descarta | **No**: un evento no se purga con la retención del continuo |
 | **Exportado** | **Retención** | **Purgado** | Revisar que el export sobreviva al día 15 | **No**: lo exportado sale del ciclo |

@@ -4,7 +4,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 00-project
-* **Versión:** 0.3.0
+* **Versión:** 0.3.1
 * **Owner de datos (DPO):** Jeremi (uso doméstico personal)
 * **Regulación aplicable:** Uso personal en EE. UU. (Florida). Video en propiedad privada: lícito.
   **Audio: FL Stat. §934.03 exige consentimiento de todas las partes → audio deshabilitado por defecto.**
@@ -12,9 +12,9 @@
 
 | Dato | Clasificación | Regulación | Cifrado en reposo | Cifrado en tránsito | Retención |
 |---|---|---|---|---|---|
-| Video grabado (segmentos, clips) | Confidencial | Privacidad doméstica | No (disco local dedicado, acceso físico controlado) | Parcial: RTSP en claro (LAN); WireGuard al acceder remoto | 5 días continuo / 14 días alertas |
+| Video grabado (segmentos, clips) | Confidencial | Privacidad doméstica | No (disco local dedicado, acceso físico controlado) | Parcial: RTSP en claro (LAN); WireGuard al acceder remoto | 5 días continuo / 30 días eventos |
 | **Copia de respaldo en el NAS** (vídeo y capturas de las alertas, exportados, `config/` y `.env`) | Restringido (lleva credenciales) | — | **Sí, con `age`**; la clave privada no está en los hosts ni en el NAS (ADR-0011) | Cifrado antes de salir del host | Alertas 30 días; exportados 180; configuración, 14 copias |
-| Snapshots de eventos | Confidencial | — | No | HTTPS-LAN / WireGuard | 14 días |
+| Snapshots de eventos | Confidencial | — | No | HTTPS-LAN / WireGuard | 30 días |
 | Audio | Restringido | FL §934.03 (dos partes) | — | — | **No se captura (deshabilitado)** |
 | Credenciales RTSP de cámaras | Restringido | — | En `.env` con permisos 600, fuera de git | Solo LAN | Hasta rotación |
 | Credenciales UI Frigate / MQTT | Restringido | — | Hash interno Frigate / passwd del broker de la plataforma | LAN / WireGuard | Hasta rotación |

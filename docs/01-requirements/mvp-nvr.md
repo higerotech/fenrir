@@ -4,7 +4,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 01-requirements
-* **Versión:** 0.2.0 (enmiendas: 2026-09-05, RNF03; 2026-12-27, host nuevo, RNF01 y criterios)
+* **Versión:** 0.3.0 (enmiendas: 2026-09-05, RNF03; 2026-12-27, host nuevo, RNF01 y criterios; 2027-01-01, RF02 y RF03)
 * **Gate:** 0
 * **Feature/Épica ID:** NVR-MVP-001
 * **Nivel ASVS objetivo:** L1
@@ -95,8 +95,8 @@ journey
 | ID | Requisito |
 |---|---|
 | RF01 | Ingerir RTSP de las 2 C310 (stream1 grabación, stream2 detección) |
-| RF02 | Grabación continua con retención de 5 días y 14 días para alertas |
-| RF03 | Detectar persona y vehículo con CPU sobre el sub-stream a 5 fps |
+| RF02 | Grabación continua con retención de 5 días y 30 días para eventos |
+| RF03 | Detectar persona y vehículo con CPU sobre el sub-stream a 4 fps |
 | RF04 | Vista en vivo ≤2 s vía go2rtc (WebRTC) |
 | RF05 | Publicar eventos en MQTT (`frigate/events`) consumibles por Node-RED |
 | RNF01 | CPU acotada para no degradar los demás servicios del host y analizar todos los frames |
@@ -124,7 +124,7 @@ están en ADR-0010. Sin las dos, la prueba de carga no puede cerrar estos requis
 | Requisito | Se cumple cuando | Prueba |
 |---|---|---|
 | RF01 | Las dos cámaras se ven en vivo y entregan stream1 a 2304×1296 y stream2 a 640×360 | T-01, T-02 |
-| RF02 | Aparecen segmentos continuos de ambas cámaras; al día 6 no queda continuo de más de 5 días, y al día 15 no quedan alertas de más de 14 | T-03, T-14, T-15 |
+| RF02 | Aparecen segmentos continuos de ambas cámaras; al día 6 no queda continuo de más de 5 días, y al día 31 no quedan eventos de más de 30 | T-03, T-14, T-15 |
 | RF03 | Una persona frente a cada cámara, y un coche en la que lo permita, generan su alerta | T-04, T-05 |
 | RF04 | La imagen en vivo llega con ≤2 s de retraso en la LAN y por WireGuard | T-06, T-07 |
 | RF05 | El evento llega a `frigate/events` en <3 s y `frigate/available` deja de ser `online` al parar Fenrir | T-08, T-09 |

@@ -4,7 +4,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 06-monitoring
-* **Versión:** 0.8.0
+* **Versión:** 0.8.1
 * **Gate:** 5
 * **SLOs (ref):** métricas de éxito del charter y del PRD
 * **On-call:** Jeremi (único operador; sin rotación)
@@ -236,7 +236,7 @@ de avisar: ese límite es lo que impide que el OOM killer se lleve otro servicio
 **I-7 · Respaldo obsoleto.** El respaldo lo lanza `nidavellir`: mirar primero
 `systemctl status fenrir-respaldo` y `journalctl -u fenrir-respaldo`, que dice el motivo. Las causas probables son que el NAS no responda o no tenga espacio, o que la base no pase
 `integrity_check`. Las alertas pendientes se copian solas en el siguiente intento, **pero solo mientras sigan en el
-NVR: hay 14 días** desde la más antigua. **Esta alerta es de las que más importan aunque parezca menor**: un respaldo
+NVR: hay 30 días** desde la más antigua. **Esta alerta es de las que más importan aunque parezca menor**: un respaldo
 que dejó de correr en silencio da una red de seguridad que no existe. No silenciarla sin arreglar la causa.
 
 **I-5 · Servicios vecinos degradados (crítica).** Los demás servicios de `nidavellir` mandan sobre

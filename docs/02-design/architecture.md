@@ -4,7 +4,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design
-* **Versión:** 0.2.0
+* **Versión:** 0.2.1
 * **Gate:** 1
 * **Estilo arquitectónico:** Servicios COTS contenedorizados sobre host compartido (sin código propio)
 * **ADRs relacionadas:** ADR-0001, ADR-0003, ADR-0004, ADR-0008, ADR-0009, ADR-0010
@@ -67,7 +67,7 @@ sequenceDiagram
     participant R as Grabador
     participant M as Broker MQTT
     participant N as Node-RED
-    C->>G: RTSP sub-stream 5 fps
+    C->>G: RTSP sub-stream 4 fps
     G->>D: frames con movimiento
     D->>D: inferencia persona/vehiculo
     alt objeto confirmado

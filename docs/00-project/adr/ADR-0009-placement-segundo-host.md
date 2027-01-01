@@ -5,7 +5,7 @@
 * **Fecha:** 2026-12-27
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design
-* **Versión:** 1.1.0 (enmienda 2026-12-27: disco dedicado y cámaras en la LAN)
+* **Versión:** 1.2.0 (enmiendas: 2026-12-27, disco dedicado y cámaras en la LAN; 2027-01-01, almacén temporal y 4 fps)
 * **ID:** ADR-0009
 * **Supersede / Superseded-by:** **supersede a ADR-0002**
 * **Controles OWASP afectados:** A05 (segmentación de red)
@@ -51,6 +51,22 @@ Medido el 2026-12-27, solo en lectura:
    que está al 72 % y guarda otros datos; los ~105 GB del MVP lo dejaban cerca del 83 %.
 5. **Límites del contenedor:** `cpus: 2.0` y `mem_limit: 3g`. Protegen a los demás servicios aunque
    Frigate se desboque. ADR-0002 no ponía tope de CPU.
+
+### Enmienda 2027-01-01 — almacén temporal por red
+
+El disco se retrasa. **Mientras llega**, el vídeo se graba en el SSD del appliance, montado por NFS:
+
+- Un volumen de **500 GB reservados**: Fenrir no puede llenar el SSD ni quitar espacio a otros servicios.
+- Solo `nidavellir` puede montarlo. El vídeo cruza la LAN sin cifrar, como ya hace el RTSP de las cámaras.
+- `config/` y `frigate.db` se quedan en `nidavellir`: SQLite sobre NFS no es fiable.
+- Medido: 100 MB/s de escritura y 117 de lectura, frente a los ~0,4 MB/s que piden las dos cámaras.
+- Si el montaje falta, Docker se niega a arrancar Fenrir (comprobado el 2027-01-01).
+
+**Lo que se pierde:** si cae el appliance, Fenrir deja de grabar. **Termina** al instalar el disco (HIG-342): se copia el
+vídeo, se monta el disco en `/srv/fenrir` y se retiran el volumen, la exportación y la regla del cortafuegos.
+
+**Palanca 1 aplicada:** con 5 fps, de día quedaba sin analizar el 14 % y el 9 % de los frames y Fenrir usaba 1,76 núcleos.
+Con 4 fps, 0 % y ~1 %, con 1,30 núcleos. Medias de 15 min del 2026-12-29, sin grabar; se repite con grabación en HIG-353.
 
 ## Presupuesto
 

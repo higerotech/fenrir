@@ -1,10 +1,10 @@
-# ADR-0004: Política de retención 5 días continuo / 14 días alertas
+# ADR-0004: Política de retención 5 días continuo / 30 días eventos
 
 * **Estado:** accepted
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design
-* **Versión:** 1.2.0 (enmiendas: 2026-09-08, capacidad medida; 2026-12-27, crecimiento medido)
+* **Versión:** 1.3.0 (enmiendas: 2026-09-08, capacidad medida; 2026-12-27, crecimiento medido; 2027-01-01, eventos a 30 días)
 * **ID:** ADR-0004
 * **Supersede / Superseded-by:** —
 * **Controles OWASP afectados:** A02 (disponibilidad por agotamiento de disco), A04 (minimización de datos)
@@ -23,10 +23,10 @@ Retención escalonada por valor de la grabación, no uniforme:
 
 | Clase | Días | Coste estimado |
 |---|---|---|
-| Continuo (`record.continuous.days`) | 5 | ~70 GB |
-| Alertas — person, car (`record.alerts.retain`) | 14 | Solo los segmentos con evento |
-| Detecciones — cat, dog (`record.detections.retain`) | 7 | Marginal |
-| Snapshots (`snapshots.retain.default`) | 14 | Marginal |
+| Continuo (`record.continuous.days`) | 5 | ~185 GB |
+| Alertas — person, car (`record.alerts.retain`) | 30 | Solo los segmentos con evento |
+| Detecciones — cat, dog (`record.detections.retain`) | 30 | Marginal |
+| Snapshots (`snapshots.retain.default`) | 30 | Marginal |
 
 ### Enmienda 2026-09-08 — de 3 a 5 días
 
@@ -65,6 +65,23 @@ esta ADR, y la revisión concluye:
 - Con el disco dedicado de 1 TB (ADR-0009), continuo y alertas (~105 GB) ocupan en torno al 11 %.
 - Es una extrapolación de 7 horas, no de 24. Las alertas (~35 GB) siguen sin medir. El dato de
   24 h se toma en el próximo despliegue.
+
+### Enmienda 2027-01-01 — eventos a 30 días
+
+Jeremi decide **5 días de continuo y 30 de eventos**. Medido en `nidavellir` con las dos cámaras:
+
+- **Continuo:** 1,70 Mbps por cámara, ~18,4 GB al día. Es más del doble de lo medido en septiembre, y sale de una muestra
+  de 1 minuto y de día: se confirma con 24 h de grabación.
+- **Eventos:** ~1,3 GB al día entre las dos, según tres días de detecciones.
+
+| Continuo + 30 días de eventos | 2 cámaras | 3 cámaras (supuesto: la tercera gasta como la que más) |
+|---|---|---|
+| **5 días (elegido)** | **~215 GB** | **~335 GB** |
+| 7 días | ~285 GB | ~440 GB |
+| 14 días | ~535 GB | ~810 GB |
+
+El coste es conservar 30 días de vídeo Confidencial de eventos en vez de 14. El continuo no sube, por la misma razón de
+minimización que en las enmiendas anteriores.
 
 La clasificación en alertas y detecciones se declara de forma explícita en `review:` aunque
 coincida con el default de Frigate, para que la retención sea trazable desde el config sin

@@ -61,9 +61,13 @@ cameras:
       enabled: true    # Frigate lo trae en False por defecto: sin esto no hay deteccion (RF03)
       width: 640
       height: 360
-      fps: 5
+      fps: 4       # con 5, de dia se saltaba el 14 % de los frames (ADR-0009, primera palanca)
     objects:
       track: [person, car, cat, dog]
+    motion:
+      mask:   # solo evita gastar CPU en hojas y reloj; ahi se sigue detectando
+        reloj: {friendly_name: reloj, enabled: true, coordinates: "0,0,0.4,0,0.4,0.055,0,0.055"}
+        copa: {friendly_name: copa, enabled: true, coordinates: "0.78,0,1,0,1,0.13,0.78,0.13"}
 
   cam_02:
     enabled: true
@@ -80,11 +84,17 @@ cameras:
       enabled: true    # Frigate lo trae en False por defecto: sin esto no hay deteccion (RF03)
       width: 640
       height: 360
-      fps: 5
+      fps: 4       # con 5, de dia se saltaba el 14 % de los frames (ADR-0009, primera palanca)
     objects:
       track: [person, car, cat, dog]
+      filters:
+        person: {threshold: 0.65}   # un objeto fijo llega a 0,60 y una persona real baja de 0,70
+    motion:
+      mask:   # solo evita gastar CPU en hojas y reloj; ahi se sigue detectando
+        reloj: {friendly_name: reloj, enabled: true, coordinates: "0,0,0.4,0,0.4,0.055,0,0.055"}
+        copa: {friendly_name: copa, enabled: true, coordinates: "0.42,0,1,0,1,0.33,0.85,0.36,0.62,0.38,0.5,0.28"}
 
-# Clasificación de review explícita: person/car son alertas (14 d), fauna es detección (7 d).
+# Clasificación de review explícita: person/car son alertas y fauna es detección, las dos 30 d.
 # Se declara aunque coincida con el default para que la retención de `record` sea trazable.
 review:
   alerts:
@@ -92,8 +102,7 @@ review:
   detections:
     labels: [cat, dog]
 
-# DVR: continuo 5 días; alertas 14; detecciones 7 (ADR-0004 v1.2: ~70 GB de continuo, a los
-# ~14 GB/día medidos el 2026-09-09, más los eventos).
+# DVR: continuo 5 días; eventos 30 (ADR-0004 v1.3: ~215 GB con dos cámaras, a ~18 GB por cámara y día).
 record:
   enabled: true
   # Desde 0.17 el continuo es `continuous.days`. El `record.retain: {days, mode}` de versiones
@@ -104,15 +113,15 @@ record:
     days: 5
   alerts:
     retain:
-      days: 14
+      days: 30
   detections:
     retain:
-      days: 7
+      days: 30
 
 snapshots:
   enabled: true
   retain:
-    default: 14
+    default: 30
 
 # Sin audio: micrófono apagado en cámara (Paso 1) + `preset-record-generic` arriba (SR06).
 
