@@ -3,8 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 SCRIPT=$PWD/fenrir-respaldar.sh
-t=$(mktemp -d)
-trap 'rm -rf "$t"' EXIT
+t=$(mktemp -d); m=$(mktemp -d /dev/shm/fenrir.XXXXXX)    # media/ en otro sistema de ficheros, como en produccion
+trap 'rm -rf "$t" "$m"' EXIT
+[ "$(stat -c %d "$t")" != "$(stat -c %d "$m")" ] || { echo "MAL /dev/shm y $t son el mismo sistema de ficheros: la prueba no valdria"; exit 1; }
 mal=0
 ok() { if eval "$2"; then echo "ok  $1"; else echo "MAL $1"; mal=1; fi; }
 
@@ -13,7 +14,8 @@ D=$t/fenrir; NAS=$t/nas; N=$NAS/fenrir; E=$t/estado
 export FENRIR_DATOS=$D FENRIR_APP=$t/app RESPALDO_NAS=$NAS RESPALDO_CLAVE=$t/clave.pub RESPALDO_ESTADO=$E
 
 # mountpoint, tee y ls falsos: el NAS de la prueba es una carpeta, y a veces falla.
-mkdir -p "$t/bin" "$D/config" "$D/media/recordings/h/cam_01" "$D/media/recordings/h/cam_02" "$D/media/clips/review" "$D/media/exports" "$t/app" "$NAS"
+mkdir -p "$t/bin" "$D/config"; ln -s "$m" "$D/media"
+mkdir -p "$D/media/recordings/h/cam_01" "$D/media/recordings/h/cam_02" "$D/media/clips/review" "$D/media/exports" "$t/app" "$NAS"
 printf '#!/bin/sh\n[ ! -e "%s/sin-montar" ]\n' "$t" > "$t/bin/mountpoint"
 printf '#!/bin/sh\nif [ -e "%s/corrompe" ]; then /usr/bin/tee "$1.x"; { cat "$1.x"; echo x; } > "$1"; rm "$1.x"; else exec /usr/bin/tee "$@"; fi\n' "$t" > "$t/bin/tee"
 printf '#!/bin/sh\n[ ! -e "%s/colgado" ] || exec sleep 30\nexec /bin/ls "$@"\n' "$t" > "$t/bin/ls"
@@ -67,7 +69,7 @@ ok "ningun dato en claro en el NAS" '! grep -rqE "secreta|cam_0|person" "$N"'
 ok "otra clave no abre la copia" 'age-keygen -o "$t/otra.key" 2>/dev/null; ! age -d -i "$t/otra.key" "$N"/fenrir-config-*.age >/dev/null 2>&1'
 ok "sumas correctas y permisos cerrados" '(cd "$N" && sha256sum -c --quiet ./*.sha256) && [ -z "$(find "$N" -perm /077)" ]'
 ok "anota exito e intento" '[ $(($(date +%s) - $(cat "$E/ultimo-exito"))) -lt 30 ] && [ "$(cut -d" " -f2 "$E/ultimo-intento")" = 1 ]'
-ok "no deja restos" '[ ! -e "$D/.respaldo" ] && [ -z "$(find "$N" -name ".*.parcial")" ]'
+ok "no deja restos" '[ ! -e "$D/.respaldo" ] && [ ! -e "$D/media/.respaldo" ] && [ -z "$(find "$N" -name ".*.parcial")" ]'
 
 echo "== segunda noche, sin novedades"
 ok "solo sube la configuracion" 'correr && [ "$(cuantos config) $(cuantos alertas) $(cuantos exportados)" = "2 1 1" ]'
@@ -87,6 +89,7 @@ touch "$t/corrompe"; falla "el NAS corrompe lo escrito" "no coincide"; rm "$t/co
 sql "PRAGMA wal_checkpoint(TRUNCATE)" >/dev/null; cp "$D/config/frigate.db" "$t/buena.db"
 dd if=/dev/urandom of="$D/config/frigate.db" bs=4096 seek=2 count=6 conv=notrunc status=none; falla "base corrupta" "base"; rm -f "$D"/config/frigate.db*; cp "$t/buena.db" "$D/config/frigate.db"
 cat "$t/clave.key" >> "$RESPALDO_CLAVE"; falla "clave privada en el host" "PRIVADA"; age-keygen -y "$t/clave.key" > "$RESPALDO_CLAVE"
+rm "$D/media"; falla "almacen de video sin montar" "almacen"; ln -s "$m" "$D/media"
 mv "$D/media/recordings" "$t/rec"; falla "la base apunta a videos que no existen" "ninguno"; mv "$t/rec" "$D/media/recordings"
 exec 8> "$E/cerrojo"; flock 8; ok "no corren dos a la vez" '! correr 8>&- && grep -q "ya hay otro" "$t/log"'; exec 8>&-
 

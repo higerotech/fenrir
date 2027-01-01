@@ -11,6 +11,15 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
 
 ## [Unreleased]
 
+### Respaldo nocturno en marcha (2027-01-01)
+
+- **Cada noche a las 00:30 se copian al NAS, cifrados, la configuración, las alertas y los exportados** (HIG-349). Thor vigila
+  que no falte.
+- **Corregido: el script fallaba con el vídeo en otro sistema de ficheros**, como ocurre con el almacén temporal. Ahora la
+  prueba lo reproduce.
+- **Comprobado abriendo la primera copia en otro equipo:** 7 alertas, 22 vídeos idénticos al original y la base íntegra.
+  Faltan un exportado (T-19) y la prueba con el NAS apagado (T-20).
+
 ### Fenrir en marcha en `nidavellir` (2027-01-01)
 
 - **Desplegado y grabando las dos cámaras** en el almacén temporal, sin audio y con MQTT por TLS. Faltan la prueba de reinicio,
