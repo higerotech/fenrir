@@ -29,7 +29,8 @@ REPOSO=${RESPALDO_REPOSO:-900}   # s tras el final de una alerta: sus ultimos se
 
 inicio=$(date -u +%s)
 fecha=$(date -u +%Y%m%dT%H%M%SZ)
-tmp=$DATOS/.respaldo    # en el disco de Fenrir: los videos se enlazan, no se copian
+tmp=$DATOS/.respaldo             # lleva credenciales: en el disco del host, nunca en media/, que puede ser un NFS
+video=$DATOS/media/.respaldo     # junto a los videos: se enlazan, y un enlace no cruza de un disco a otro
 
 log() { echo "respaldo: $*"; }
 die() { echo "respaldo: ERROR: $*" >&2; exit 1; }
@@ -42,7 +43,7 @@ flock -n 9 || { echo "respaldo: ya hay otro en curso" >&2; exit 1; }
 al_salir() {
     local rc=$? resultado=0
     [ "$rc" = 0 ] && resultado=1
-    rm -rf "$tmp"
+    rm -rf "$tmp" "$video" || echo "respaldo: AVISO: quedan restos en $tmp o $video" >&2
     echo "$inicio $resultado $(( $(date -u +%s) - inicio ))" > "$ESTADO/ultimo-intento.tmp" \
         && mv -f "$ESTADO/ultimo-intento.tmp" "$ESTADO/ultimo-intento" || echo "respaldo: AVISO: no pude anotar el intento" >&2
 }
@@ -51,6 +52,7 @@ trap 'exit 143' TERM
 trap 'exit 130' INT
 
 [ -f "$DATOS/config/frigate.db" ] || die "no existe $DATOS/config/frigate.db: ¿esta montado el disco?"
+[ -d "$DATOS/media/" ] || die "no existe $DATOS/media: ¿esta montado el almacen?"
 [ -f "$APP/.env" ] || die "no existe $APP/.env"
 [ -s "$CLAVE" ] || die "falta la clave publica en $CLAVE"
 if grep -q "AGE-SECRET-KEY" "$CLAVE"; then die "$CLAVE contiene la clave PRIVADA: quitarla de este host"; fi
@@ -62,8 +64,8 @@ mkdir -p "$DESTINO"
 chmod 700 "$DESTINO"
 rm -f "$DESTINO"/.fenrir-*.parcial    # restos de una noche interrumpida
 
-rm -rf "$tmp"    # si una noche murio a medias, sus enlaces retienen espacio ya purgado
-mkdir "$tmp"
+rm -rf "$tmp" "$video"    # si una noche murio a medias, sus enlaces retienen espacio ya purgado
+mkdir "$tmp" "$video"
 
 # ---------------------------------------------------------------------------------------------
 # subir <tipo> <directorio>: cifra al vuelo, relee del NAS y solo entonces le da su nombre.
@@ -112,7 +114,7 @@ subir config "$tmp/config"
 # Se recuerda lo ya copiado por su id y no por una fecha: una alerta que se cierra tarde o una noche
 # fallida no dejan huecos.
 touch "$ESTADO/alertas-copiadas" "$ESTADO/exportados-copiados"
-mkdir -p "$tmp/alertas" "$tmp/exportados"
+mkdir -p "$video/alertas" "$video/exportados"
 sqlite3 -readonly -bail "$base" > /dev/null <<SQL || die "no pude consultar la base"
 .mode tabs
 CREATE TEMP TABLE copiadas(id TEXT);
@@ -135,7 +137,7 @@ SELECT replace(thumb_path, '/media/frigate/', 'media/') FROM alertas WHERE thumb
 UNION SELECT 'media/clips/' || a.camera || '-' || d.value || s.sufijo
   FROM alertas a, json_each(a.data, '\$.detections') d,
     (SELECT '.jpg' AS sufijo UNION SELECT '-clean.webp' UNION SELECT '-clean.png') s;
-.output '$tmp/alertas/alertas.tsv'
+.output '$video/alertas/alertas.tsv'
 SELECT 'inicio_utc', 'fin_utc', 'camara', 'objetos', 'id', 'segmentos';
 SELECT datetime(start_time, 'unixepoch'), datetime(end_time, 'unixepoch'), camera,
     json_extract(data, '\$.objects'), id,
@@ -158,20 +160,20 @@ marcar() {
 
 # --- 3. Alertas ------------------------------------------------------------------------------------
 if [ -s "$tmp/alertas.ids" ]; then
-    enlazar "$tmp/alertas.rutas" "$tmp/alertas"
+    enlazar "$tmp/alertas.rutas" "$video/alertas"
     # No toda alerta tiene todas las capturas: se enlazan las que haya.
     while IFS= read -r ruta; do [ ! -f "$DATOS/$ruta" ] || echo "$ruta"; done \
         < "$tmp/alertas.capturas" > "$tmp/alertas.capturas-hay"
-    enlazar "$tmp/alertas.capturas-hay" "$tmp/alertas"
-    subir alertas "$tmp/alertas"
+    enlazar "$tmp/alertas.capturas-hay" "$video/alertas"
+    subir alertas "$video/alertas"
     marcar alertas "$ESTADO/alertas-copiadas" reviewsegment
 fi
 log "alertas nuevas: $(wc -l < "$tmp/alertas.ids")"
 
 # --- 4. Exportados ---------------------------------------------------------------------------------
 if [ -s "$tmp/exportados.ids" ]; then
-    enlazar "$tmp/exportados.rutas" "$tmp/exportados"
-    subir exportados "$tmp/exportados"
+    enlazar "$tmp/exportados.rutas" "$video/exportados"
+    subir exportados "$video/exportados"
     marcar exportados "$ESTADO/exportados-copiados" export
 fi
 log "exportados nuevos: $(wc -l < "$tmp/exportados.ids")"

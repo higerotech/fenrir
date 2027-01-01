@@ -4,7 +4,7 @@
 * **Fecha:** 2026-12-28
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design
-* **Versión:** 1.1.0 (2026-12-28: la vigilancia la hace Thor, no HIG-355)
+* **Versión:** 1.2.0 (2026-12-28: la vigilancia la hace Thor, no HIG-355; 2027-01-01: dos directorios temporales)
 * **ID:** ADR-0011
 * **Supersede / Superseded-by:** Supersede a ADR-0006
 * **Controles OWASP afectados:** A01 (acceso a la copia), A02 (cifrado en reposo), A08 (integridad de la copia)
@@ -64,6 +64,9 @@ sequenceDiagram
   tiempo máximo. Un NAS colgado bloquea el respaldo, nunca la grabación.
 - **Lo copiado se recuerda por el identificador de cada alerta, y solo si la copia se verificó.** Una noche fallida se recupera en la siguiente mientras el
   vídeo siga en el NVR, es decir, hasta 30 días.
+- **Dos directorios temporales** (2027-01-01). Los vídeos se enlazan en `media/.respaldo`, porque un enlace no cruza de un
+  sistema de ficheros a otro y `media/` puede ser un NFS. La configuración y sus credenciales se preparan en el disco del
+  host y nunca en `media/`, por donde viajarían en claro.
 - **La retención se decide por la fecha del nombre**, no por la del fichero, que la pone el reloj del NAS.
 - **El último éxito se anota en `nidavellir`** con el formato que Thor ya lee de los demás respaldos. Más de 30 h sin éxito
   dispara la alerta que la plataforma ya tiene.

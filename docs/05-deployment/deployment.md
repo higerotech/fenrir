@@ -262,6 +262,8 @@ sudo ss -lntup | grep -E ':(8971|8555|8554|5000)[[:space:]]'
 
 1. **Crear el par de claves fuera de `nidavellir`**, en el equipo de Jeremi: `age-keygen -o fenrir-respaldo.key`. La
    privada se guarda en el gestor de contraseñas, con una segunda copia fuera de línea. No pasa por los hosts, el NAS ni git.
+   *Hecho:* se usa la clave común de los respaldos de la plataforma; en `nidavellir`, `/etc/fenrir-respaldo.pub` es un enlace
+   a `/etc/respaldos.age.pub`.
 2. **Instalar en `nidavellir` solo la clave pública** (la línea `age1…`), el script y el timer. Desde `deploy/backup/`:
 
    ```bash
@@ -277,7 +279,8 @@ sudo ss -lntup | grep -E ':(8971|8555|8554|5000)[[:space:]]'
 4. **Pasar T-19, T-20 y S-10.** Con T-19 se comprueba también que la clave guardada es la correcta: descubrirlo tras perder
    el disco es tarde. Cómo abrir una copia está en `deploy/backup/README.md`.
 5. **Activar el timer y la vigilancia.** Thor ya sabe vigilar respaldos: solo hay que añadir
-   `fenrir=/var/lib/fenrir-respaldo/ultimo-exito` a `THOR_RESPALDOS`, en `/etc/default/yggdrasil-thor`. Va después del primer
+   `fenrir=/var/lib/fenrir-respaldo/ultimo-exito` a `THOR_RESPALDOS`, y `fenrir-respaldo.timer` a
+   `THOR_UNIDADES`, en `/etc/default/yggdrasil-thor`. Va después del primer
    respaldo correcto, porque sin esa marca no hay serie ni alerta.
 
    ```bash
