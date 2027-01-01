@@ -11,6 +11,14 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
 
 ## [Unreleased]
 
+### Almacén temporal y ajustes de la primera prueba (2027-01-01)
+
+- **Mientras llega el disco, el vídeo se graba en 500 GB reservados del SSD del appliance**, por NFS (ADR-0009, HIG-342).
+  Montado y medido; si falta, Fenrir no arranca.
+- **Los eventos se conservan 30 días** en vez de 14; el continuo sigue en 5 (ADR-0004).
+- **La detección baja de 5 a 4 fps.** Con 5, de día se saltaba hasta el 14 % de los frames.
+- **Ajustes por cámara:** el movimiento de las copas y del reloj ya no gasta CPU, y `cam_02` acepta personas desde 0,65.
+
 ### Cámaras preparadas (2026-12-28)
 
 - **Las dos C310 tienen IP reservada, cuenta propia y micrófono apagado** (HIG-341). Vídeo comprobado desde `nidavellir`:

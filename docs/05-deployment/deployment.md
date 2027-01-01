@@ -6,7 +6,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 05-deployment
-* **Versión:** 0.4.1
+* **Versión:** 0.5.0
 * **Gate:** 4
 * **Entorno objetivo:** `nidavellir`, Ryzen 3 2200G, Ubuntu Server 26.04 LTS (no enruta). El broker y Prometheus
   están en el appliance de red
@@ -33,7 +33,7 @@ C4Deployment
             }
             Container(thor, "Thor", "systemd, 9471 solo al appliance", "Sirve fenrir.prom")
             Deployment_Node(disco, "Disco dedicado de 1 TB", "ext4 en /srv/fenrir") {
-                ContainerDb(media, "/srv/fenrir/media", "Segmentos y clips", "Retencion 5/14 dias")
+                ContainerDb(media, "/srv/fenrir/media", "Segmentos y clips", "Retencion 5/30 dias")
                 ContainerDb(cfg, "/srv/fenrir/config", "config.yml + frigate.db", "Backup antes de upgrades")
             }
         }
@@ -54,7 +54,8 @@ C4Deployment
 ---
 
 ## Paso 0 — Prerrequisitos (HITL antes de ejecutar)
-- [ ] Disco dedicado de 1 TB instalado y montado en `/srv/fenrir` (HIG-342).
+- [ ] Disco dedicado de 1 TB instalado y montado en `/srv/fenrir` (HIG-342). **Mientras llega**, el almacén temporal del
+  Paso 3, montado el 2027-01-01.
 - [x] Cámaras con IP reservada, cuenta propia y micrófono apagado (Paso 1, HIG-341). Hecho el 2026-12-28.
 - [ ] Credenciales de las cámaras rotadas y su salida a internet cortada (HIG-351).
 - [ ] Usuario `frigate` en el broker (HIG-344) y puerto 8883 con TLS (HIG-365).
@@ -109,6 +110,19 @@ sudo systemctl daemon-reload && sudo mount /srv/fenrir
 mountpoint /srv/fenrir && sudo mkdir -p /srv/fenrir/config /srv/fenrir/media
 getent group render | cut -d: -f3   # -> RENDER_GID en el .env
 ```
+### Mientras llega el disco: almacén temporal (ADR-0009, enmienda 2027-01-01)
+En el appliance: un volumen de 500 GB en un fichero del SSD, montado con `X-fstrim.notrim` para no perder la reserva, y
+exportado por NFSv4 solo a `nidavellir`. En `nidavellir`:
+```bash
+sudo mkdir -p /srv/fenrir-red && sudo chattr +i /srv/fenrir-red   # con el NFS SIN montar
+# /etc/fstab. softerr: si el appliance cae, Frigate recibe un error en vez de quedarse colgado.
+#   <IP-APPLIANCE>:/srv/fenrir-nfs  /srv/fenrir-red  nfs4  rw,vers=4.2,softerr,timeo=100,retrans=3,noatime,nofail,_netdev  0  0
+sudo systemctl daemon-reload && sudo mount /srv/fenrir-red
+sudo mkdir -p /srv/fenrir/config && sudo ln -s /srv/fenrir-red/media /srv/fenrir/media
+```
+`media` tiene que ser un **enlace**, no un punto de montaje: sin el NFS queda roto y Docker se niega a arrancar.
+Al arrancar el host, Docker debe esperar al montaje: un drop-in de `docker.service` con `After=remote-fs.target`.
+
 Comprobar que la iGPU decodifica H.264 con el driver que trae la imagen, sin instalar nada en el host:
 ```bash
 docker run --rm --device /dev/dri/renderD128 --group-add "$(getent group render | cut -d: -f3)" \
@@ -217,7 +231,7 @@ log (certificado autofirmado: aceptar). Cambiar la contraseña desde Settings �
   `0` en ambas cámaras, esta vez de verdad.
 - Disco: `df -h /srv/fenrir` y anotar crecimiento a las 24 h; alerta si >85 % (T1).
   Medido el 2026-09-09 con las dos cámaras en continuo: **~14 GB/día**
-  (4,2 GB en 7 h 09 min), un tercio de lo que estimaba ADR-0004.
+  (4,2 GB en 7 h 09 min). El 2027-01-01, una muestra de 1 min dio ~37 GB/día: falta el dato de 24 h.
 - Logs: `docker inspect fenrir-frigate --format '{{.HostConfig.LogConfig}}'` debe mostrar
   `max-size:10m` (T1: json-file sin rotación llena el disco del sistema).
 

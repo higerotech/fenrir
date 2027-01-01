@@ -37,7 +37,8 @@ services:
       - /etc/localtime:/etc/localtime:ro
       # /srv/fenrir es el punto de montaje del disco dedicado (ADR-0009). Con create_host_path en
       # false, si el disco no esta montado estas rutas no existen y Docker se niega a arrancar, en
-      # vez de crearlas en la raiz y grabar ahi hasta llenarla (T1).
+      # vez de crearlas en la raiz y grabar ahi hasta llenarla (T1). Mientras llega el disco, `media` es
+      # un enlace al espacio del appliance: si ese montaje falta, tampoco arranca.
       - type: bind
         source: /srv/fenrir/config
         target: /config
