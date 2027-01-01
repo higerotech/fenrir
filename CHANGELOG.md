@@ -11,6 +11,15 @@ eso los gates reservan *el siguiente* MINOR y no un número fijo — ver `.ai-dl
 
 ## [Unreleased]
 
+### Métricas y alertas (2027-01-01)
+
+- **Un recolector publica cada 30 s las métricas de Fenrir para la plataforma** (`deploy/metricas/`, HIG-355), sin abrir el
+  puerto 5000. Solo salen las series de ADR-0010: ni líneas de comandos ni detecciones.
+- **Las alertas pasan de 7 a 9.** `CamaraSinGrabar` avisa si una cámara se ve pero no se guarda, y `FenrirSinMetricas`, si dejan
+  de llegar datos. `FenrirCaido` detecta también los reinicios en bucle.
+- **Los umbrales de CPU, memoria y detector son ya los de RNF01 y RNF03.** La memoria se mide sin la caché de ficheros.
+- **Las reglas tienen pruebas en el CI.**
+
 ### Respaldo nocturno en marcha (2027-01-01)
 
 - **Cada noche a las 00:30 se copian al NAS, cifrados, la configuración, las alertas y los exportados** (HIG-349). Thor vigila

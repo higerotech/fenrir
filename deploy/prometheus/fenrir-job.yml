@@ -1,17 +1,13 @@
-# Job de scrape del NVR — ADR-0008.
+# Job de Fenrir (ADR-0010). ESPECIFICACION: se copia en el `prometheus.yml` de higerotech/yggdrasil.
 #
-# Este fichero es la ESPECIFICACIÓN; se instala en el proyecto que gobierna Prometheus
-# (su `prometheus.yml`), no en este repositorio. Vive aquí para que la observabilidad del
-# NVR esté versionada junto al NVR aunque se ejecute en otro sitio.
-#
-# El objetivo es el puerto 5000, que no está publicado: Prometheus lo alcanza por la red
-# Docker compartida. Ese es justamente el motivo por el que T6 sigue intacto.
-#
-# El nombre sigue la convención nórdica del host (`mimir`, `gjallarhorn`, `huginn_muninn`,
-# `sleipnir`): el job se llama como el servicio, `fenrir`. El objetivo es el nombre de
-# servicio del compose, no el del contenedor — igual que `gjallarhorn:9093`.
+# El puerto 5000 de Frigate no se publica. fenrir-metricas.timer escribe fenrir.prom en nidavellir y lo sirve el httpd de
+# Thor, que solo admite al appliance. Por eso `up` mide ese servidor y no a Frigate: de eso se ocupa `fenrir_up`.
 - job_name: fenrir
   scrape_interval: 30s
-  metrics_path: /api/metrics
+  metrics_path: /fenrir.prom
+  # busybox httpd no envia Content-Type (mismo caso que Bragi)
+  fallback_scrape_protocol: PrometheusText0.0.4
+  sample_limit: 200                  # hoy son unas 30: de mas, es que se ha colado algo que no debe salir del host
   static_configs:
-    - targets: ["fenrir:5000"]
+    - targets: ["IP_DE_NIDAVELLIR:9471"]   # la real, solo en la plataforma
+      labels: {host: nidavellir}

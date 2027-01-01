@@ -4,7 +4,7 @@
 * **Fecha:** 2026-08-30
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 06-monitoring
-* **Versión:** 0.8.1
+* **Versión:** 0.9.0
 * **Gate:** 5
 * **SLOs (ref):** métricas de éxito del charter y del PRD
 * **On-call:** Jeremi (único operador; sin rotación)
@@ -43,9 +43,10 @@ degrada a los demás servicios (RNF01, ADR-0009)? ¿queda `MemAvailable` sobre 4
 | CPU del host | `host:cpu_pct:5m`, media de 24 h | RNF01. Sola no culpa al NVR: el host ya pasa del 50 % a ratos sin Fenrir | RNF01, ADR-0009 | **Provisional** |
 | Frames sin analizar | `frigate_skipped_fps` | RNF01 | RNF01, T2 (canario del detector) | **Provisional** |
 | Ocupación del media store | `frigate_storage_used_bytes / frigate_storage_total_bytes` | <90 % | Charter, T1 | Fijo |
-| Memoria del contenedor Frigate | `frigate_mem_usage_percent` + `docker stats` | <80 % de su `mem_limit` de 3 GB | RNF03, T7 | Fijo |
+| Memoria del contenedor Frigate | `fenrir_memory_bytes / fenrir_memory_limit_bytes` | <80 % de su `mem_limit` de 3 GB | RNF03, T7 | Fijo |
 | Memoria disponible del host | `yggdrasil_memoria_disponible_bytes` | ≥4 GB con el NVR en marcha | RNF03, T7 | **Provisional** |
 | Swap del host | `yggdrasil_swap_usado_bytes` | Sin crecer por el NVR; el host ya usa unos 57 MB sin él. **Aviso**: es swap del host, no atribuido al NVR; atribuir exige `docker stats` | RNF03 | Fijo |
+| Grabación por cámara | Edad de `fenrir_ultima_grabacion_timestamp_seconds` | <10 min | RF02 | Fijo |
 | Disponibilidad por cámara | `frigate_camera_fps` > 0 y `frigate/available` | ≥99 % mensual | RF01 | **Provisional** |
 | Retraso detección → MQTT | Marca de tiempo del evento contra la recepción | <3 s | PRD, RF05 | Fijo |
 | Coste de inferencia | `frigate_detector_inference_speed_seconds` | Sin tendencia creciente | ADR-0001 (deuda del detector CPU) | Observar |
@@ -124,17 +125,19 @@ publica en ninguna interfaz.
 
 ## Alertas
 
-**Del NVR**, las 7 de `deploy/prometheus/fenrir-rules.yml`:
+**Del NVR**, las 9 de `deploy/prometheus/fenrir-rules.yml`:
 
 | Alerta | Condición | Severidad | Traza | Runbook |
 |---|---|---|---|---|
-| `FenrirCaido` | `up{job="fenrir"}` = 0 durante 2 min; **pasa a `fenrir_up`** en HIG-355, porque con ADR-0010 `up` mide el servidor de ficheros y no a Frigate. **Con `mem_limit`, un reinicio repetido suele ser OOM del contenedor**: confirmar con `docker inspect fenrir-frigate --format '{{.State.OOMKilled}}'` | **Crítica** | A10, T7 | I-4 |
+| `FenrirCaido` | Responde menos del 70 % de los últimos 10 min (`fenrir_up`): avisa a los 5 min de pararse, y también si se reinicia en bucle. **Con `mem_limit`, un reinicio repetido suele ser OOM del contenedor**: confirmar con `docker inspect fenrir-frigate --format '{{.State.OOMKilled}}'` | **Crítica** | A10, T7 | I-4 |
+| `FenrirSinMetricas` | El fichero no llega o lleva más de 3 min sin renovarse | Media | A09 | `systemctl status fenrir-metricas.timer` |
 | `CamaraCaida` | `frigate_camera_fps` = 0 durante 5 min | **Crítica** | RF01 | I-1 |
+| `CamaraSinGrabar` | Hay imagen, pero ningún segmento nuevo en más de 10 min | **Crítica** | RF02 | I-8 |
 | `DiscoNvrAlto` | Ocupación de `/media/frigate` >85 % durante 15 min | Media | T1 | I-2 |
 | `DiscoNvrCritico` | Ídem >92 % durante 5 min | **Crítica** | T1 | I-2 |
-| `DetectorSaturado` | Media de 10 min de `frigate_skipped_fps` >0,5 durante 10 min | Media | T2 | I-3 |
-| `CpuNvrAlta` | CPU de la máquina, vista por Frigate, >70 % durante 15 min | Media | RNF01 | I-3 |
-| `FenrirMemoriaAlta` | `frigate_mem_usage_percent` >80 % durante 15 min | Media | RNF03, T7 | I-6 |
+| `DetectorSaturado` | Más del 1 % sin analizar, de media en 15 min, durante 15 min | Media | T2 | I-3 |
+| `CpuNvrAlta` | CPU del contenedor >1,4 núcleos de media en 15 min, durante 15 min | Media | RNF01 | I-3 |
+| `FenrirMemoriaAlta` | Memoria del contenedor, sin la caché de ficheros, >80 % de su tope de media en 15 min | Media | RNF03, T7 | I-6 |
 
 **Del host**, 7. Viven y se prueban en la plataforma (`host-alertas.yml` de `higerotech/yggdrasil`); aquí queda el
 umbral y su porqué:
@@ -164,8 +167,8 @@ el Gate 5** — si nadie la ve, no es una alerta.
 **Por qué la CPU del host avisa por la media de 24 h.** Es la ventana de RNF01. Con 15 min avisaría sin Fenrir: el host
 ya pasa a ratos del 50 %. La alerta de carga se retira, porque repetía lo que dice la de CPU.
 
-**Las reglas del NVR todavía llevan los umbrales del appliance.** `CpuNvrAlta` (70 %) no coincide con RNF01. Se ajustan
-en HIG-355, antes de instalarlas.
+**Los umbrales de CPU, memoria y detector son los de RNF01 y RNF03**, sin margen: si una alerta salta a menudo, el requisito
+no se cumple o está mal puesto. Se revisan tras dos semanas de datos.
 
 **Por qué el disco avisa al 85 % y no al 90 % del charter.** El umbral nació cuando `/srv` compartía
 volumen con la raíz del appliance. Con el disco dedicado de ADR-0009 llenarlo solo para al NVR, y se
@@ -209,7 +212,7 @@ continua o mover el media store a un disco mayor. **No borrar a mano** salvo eme
 base de datos quedaría desincronizada de los archivos.
 
 **I-3 · Detector saturado o CPU alta.** Primero **atribuir**, que ahora se puede: comparar la
-CPU del host (`host:cpu_pct:5m`) con la de Frigate (`frigate_cpu_usage_percent`). Si
+CPU del host (`host:cpu_pct:5m`) con la de Fenrir (`fenrir_cpu_usage_seconds_total`). Si
 el host está alto y Frigate no, el NVR es la víctima y no la causa, y tocar `detect.fps` no
 arregla nada. Confirmado que es el NVR, palancas en el orden de ADR-0009: (1) `detect.fps`
 de 5 a 4; (2) reducir objetos rastreados (quitar `cat`/`dog`, que sirven de poco y cuestan
@@ -228,7 +231,7 @@ cuenta dentro del límite, así que `docker exec fenrir-frigate df -h /tmp/cache
 clave. **Si el tmpfs está lleno, el problema real es el disco, no la memoria**: la caché no
 puede drenar al disco y crece hacia su techo (acoplamiento T1→T7); ir al runbook I-2 y volver.
 Si el tmpfs está vacío y el RSS sube solo, es una fuga: reiniciar el contenedor recupera el
-servicio y anotar el episodio; la tendencia se ve en el historial de `frigate_mem_usage_percent`
+servicio y anotar el episodio; la tendencia se ve en el historial de `fenrir_memory_bytes`
 en Prometheus. Si quien consume es el host y no el NVR, el NVR es
 la víctima y no la causa. Lo que **no** hay que hacer es subir el `mem_limit` para que deje
 de avisar: ese límite es lo que impide que el OOM killer se lleve otro servicio por delante.
@@ -238,6 +241,11 @@ de avisar: ese límite es lo que impide que el OOM killer se lleve otro servicio
 `integrity_check`. Las alertas pendientes se copian solas en el siguiente intento, **pero solo mientras sigan en el
 NVR: hay 30 días** desde la más antigua. **Esta alerta es de las que más importan aunque parezca menor**: un respaldo
 que dejó de correr en silencio da una red de seguridad que no existe. No silenciarla sin arreglar la causa.
+
+**I-8 · Cámara sin grabar.** Se ve en vivo, pero no se guarda: casi siempre es el almacén. En `nidavellir`,
+`timeout 10 df -h /srv/fenrir/media/`: si no responde o da error, falla el montaje (con el almacén temporal, el NFS del
+appliance); si está lleno, ir a I-2. Si el almacén está bien, buscar el motivo en `docker logs --tail 200 fenrir-frigate` y
+reiniciar el contenedor. Lo que no se grabó no se recupera.
 
 **I-5 · Servicios vecinos degradados (crítica).** Los demás servicios de `nidavellir` mandan sobre
 el NVR. `docker compose stop` en el proyecto `fenrir`, confirmar que se recuperan, y solo entonces

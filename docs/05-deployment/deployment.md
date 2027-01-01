@@ -289,6 +289,22 @@ sudo ss -lntup | grep -E ':(8971|8555|8554|5000)[[:space:]]'
 
 Un respaldo que nunca se ha restaurado no es un respaldo.
 
+## Paso 8ter — Métricas y alertas (ADR-0010)
+
+1. **Instalar el recolector en `nidavellir`.** Desde `deploy/metricas/`; necesita `sqlite3`, del paso anterior:
+
+   ```bash
+   sudo install -m 0755 fenrir-recolectar.sh /usr/local/sbin/
+   sudo install -m 0644 fenrir-metricas.service fenrir-metricas.timer /etc/systemd/system/
+   sudo systemctl daemon-reload && sudo systemctl enable --now fenrir-metricas.timer
+   grep -E '^fenrir_' /var/lib/yggdrasil-thor/fenrir.prom    # fenrir_up 1 y una grabación reciente por cámara
+   ```
+
+2. **Añadirlo a Thor**, en `/etc/default/yggdrasil-thor`: `fenrir-frigate` a `THOR_CONTENEDORES` y `fenrir-metricas.timer` a
+   `THOR_UNIDADES`.
+3. **En `higerotech/yggdrasil`**: el job, las reglas y el panel. Llegan al appliance con su release.
+4. **Provocar una alerta y comprobar que llega al móvil**, con título y texto.
+
 ## Paso 9 — Pipeline de cambio y rollback
 
 ```mermaid

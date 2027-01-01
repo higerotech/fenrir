@@ -1,123 +1,113 @@
-# Reglas de alerta del NVR — ADR-0008, trazadas a los SLIs de docs/06-monitoring.
+# Reglas de alerta de Fenrir (ADR-0008 y ADR-0010), trazadas a docs/06-monitoring/observability.md.
 #
-# Cada alerta lleva `for:` deliberadamente: confirmar antes de avisar es lo que impide que
-# un pico durante un `apt upgrade` enseñe a ignorar las alertas.
-# Las anotaciones se llaman `resumen` y `descripcion` en castellano porque las consume el
-# flujo de Nornas (Node-RED) de la plataforma: para una alerta sin etiqueta `wan` hace
-# `aviso(`Heimdall: ${nombre}`, an.resumen)`. Con `summary` la notificacion llega VACIA.
+# ESPECIFICACION: se copia a higerotech/yggdrasil como deploy/prometheus/rules/fenrir-alertas.yml. Los umbrales se cambian
+# aqui y se copian alli, nunca al reves. Pruebas: promtool test rules deploy/prometheus/fenrir-rules.test.yml
+#
+# `titulo`, `resumen` y `descripcion` en castellano: los lee Nornas, que avisa al movil con el `resumen`. Con `summary` el
+# aviso llegaria vacio.
 groups:
   - name: fenrir
     rules:
 
       # --- Disponibilidad -------------------------------------------------------------
+      # Fraccion de los ultimos 10 min en que respondio, y no el ultimo valor: asi tambien avisa de un contenedor que se
+      # reinicia en bucle, que responde a ratos. Parado del todo avisa a los 5 min; un reinicio suelto no avisa.
       - alert: FenrirCaido
-        expr: up{job="fenrir"} == 0
+        expr: avg_over_time(fenrir_up[10m]) < 0.7
         for: 2m
         labels: { severity: critical, servicio: fenrir }
         annotations:
-          resumen: "El NVR no responde al scrape"
-          runbook: "docs/06-monitoring/observability.md — I-4"
+          titulo: "Fenrir caído"
+          resumen: "Fenrir no responde o se reinicia sin parar: las cámaras no se están grabando"
+          descripcion: "Ver `docker ps -a --filter name=fenrir` y `docker logs --tail 200 fenrir-frigate` en nidavellir. Runbook I-4 de Fenrir."
+
+      # Sin esto, un recolector parado deja mudas todas las demas.
+      - alert: FenrirSinMetricas
+        expr: up{job="fenrir"} == 0 or (time() - fenrir_recolector_timestamp_seconds) > 180
+        for: 3m
+        labels: { severity: warning, servicio: fenrir }
+        annotations:
+          titulo: "Fenrir sin métricas"
+          resumen: "No llegan métricas de Fenrir: ninguna otra alerta suya puede saltar"
+          descripcion: "Ver `systemctl status fenrir-metricas.timer fenrir-metricas.service` en nidavellir."
 
       - alert: CamaraCaida
         expr: frigate_camera_fps == 0
         for: 5m
         labels: { severity: critical, servicio: fenrir }
         annotations:
-          resumen: "Cámara {{ $labels.camera_name }} sin frames desde hace 5 min"
-          descripcion: >-
-            Mientras las cámaras estén en el Wi-Fi del lado WAN (ADR-0007) esto será más
-            frecuente que en la LAN cableada del diseño. Si el ruido molesta, subir el `for`
-            antes que silenciar la alerta.
-          runbook: "docs/06-monitoring/observability.md — I-1"
+          titulo: "Cámara {{ $labels.camera_name }} caída"
+          resumen: "La cámara {{ $labels.camera_name }} lleva 5 min sin enviar imagen"
+          descripcion: "Comprobar su alimentación, el Wi-Fi y su reserva DHCP. Runbook I-1 de Fenrir."
 
-      # --- T1: disco. El media store comparte volumen con la raíz del host, así que esta
-      # alerta protege al sistema entero, no solo a las grabaciones. -------------------
-      #
-      # El filtro `storage=~"/media/frigate/.*"` no es cosmético. `frigate_storage_*` publica
-      # CUATRO series y dos no son disco: `/tmp/cache` (tmpfs, 954 MB de RAM) y `/dev/shm`
-      # (128 MB). Sin filtrar, un `/dev/shm` al 90 % —que son 115 MB, nada— anuncia
-      # "Almacenamiento del NVR al 90 %" y manda al runbook I-2, que trata del disco. El
-      # problema de memoria lo cubren FenrirMemoriaAlta e I-6. Comprobado el 2026-09-09
-      # contra el Prometheus del host: recordings 7,11 %, clips 7,11 %, tmpfs 4,05 %,
-      # shm 10,47 %. Desde Frigate 0.18.4 el shm es de 160 MB.
-      #
-      # `recordings` y `clips` son hoy el MISMO sistema de ficheros, así que un disco lleno
-      # levanta dos series idénticas; Alertmanager las agrupa por `alertname`. Se conserva la
-      # etiqueta `storage` a propósito: dice qué ruta se miró, y si algún día dejan de
-      # compartir volumen la alerta sigue cubriendo las dos sin tocar nada.
+      # La camara se ve, pero no queda grabada: almacen de video sin responder, lleno o de solo lectura. Con la camara o
+      # Fenrir caidos ya avisan las de arriba.
+      - alert: CamaraSinGrabar
+        expr: >-
+          ((time() - fenrir_ultima_grabacion_timestamp_seconds) > 600
+          unless on (camera_name) frigate_camera_fps == 0)
+          and on () fenrir_up == 1
+        for: 3m
+        labels: { severity: critical, servicio: fenrir }
+        annotations:
+          titulo: "Cámara {{ $labels.camera_name }} sin grabar"
+          resumen: "La cámara {{ $labels.camera_name }} se ve, pero lleva más de 10 min sin guardar vídeo"
+          descripcion: "Comprobar el almacén en nidavellir: `df -h /srv/fenrir/media/` y `docker logs --tail 200 fenrir-frigate`. Runbook I-8 de Fenrir."
+
+      # --- T1: almacen de video -------------------------------------------------------
+      # Solo `recordings`: `clips` esta en el mismo sistema de ficheros y duplicaria el aviso; `/tmp/cache` y `/dev/shm`
+      # son memoria.
       - alert: DiscoNvrAlto
-        expr: frigate_storage_used_bytes{storage=~"/media/frigate/.*"} / frigate_storage_total_bytes{storage=~"/media/frigate/.*"} > 0.85
+        expr: >-
+          frigate_storage_used_bytes{storage="/media/frigate/recordings"}
+          / frigate_storage_total_bytes{storage="/media/frigate/recordings"} > 0.85
         for: 15m
         labels: { severity: warning, servicio: fenrir }
         annotations:
-          resumen: "Almacenamiento del NVR al {{ $value | humanizePercentage }}"
-          descripcion: >-
-            Umbral al 85 % y no al 90 % porque no hay volumen dedicado: /srv comparte LV con
-            la raíz, que sirve al resto de contenedores del host. Llenarlo no degrada solo
-            al NVR.
-          runbook: "docs/06-monitoring/observability.md — I-2"
+          titulo: "Almacén de Fenrir casi lleno"
+          resumen: "El almacén de vídeo de Fenrir está al {{ $value | humanizePercentage }}"
+          descripcion: "Comprobar que la purga funciona antes de bajar la retención. Runbook I-2 de Fenrir."
 
       - alert: DiscoNvrCritico
-        expr: frigate_storage_used_bytes{storage=~"/media/frigate/.*"} / frigate_storage_total_bytes{storage=~"/media/frigate/.*"} > 0.92
+        expr: >-
+          frigate_storage_used_bytes{storage="/media/frigate/recordings"}
+          / frigate_storage_total_bytes{storage="/media/frigate/recordings"} > 0.92
         for: 5m
         labels: { severity: critical, servicio: fenrir }
         annotations:
-          resumen: "Almacenamiento del NVR al {{ $value | humanizePercentage }} — riesgo para el host"
-          runbook: "docs/06-monitoring/observability.md — I-2"
+          titulo: "Almacén de Fenrir a punto de llenarse"
+          resumen: "El almacén de vídeo de Fenrir está al {{ $value | humanizePercentage }}: pronto borrará grabaciones antes de tiempo"
+          descripcion: "Runbook I-2 de Fenrir. No borrar ficheros a mano: la base quedaría desincronizada."
 
-      # --- T2: el detector no da abasto ------------------------------------------------
+      # --- RNF01: los dos limites propios de Fenrir. El de CPU del host vive en la plataforma (HostCpuSobrePresupuesto).
       - alert: DetectorSaturado
-        # Media de 10 min, no valor instantaneo: el detector descarta frames a rachas y un
-        # `> 0` puntual disparaba con picos que no significan nada (2,2 fps un instante el
-        # 2026-09-09, con el sistema atendiendo las dos camaras sin perder eventos). Lo que
-        # importa es la saturacion sostenida, que es la que se traga detecciones.
-        expr: avg_over_time(frigate_skipped_fps[10m]) > 0.5
-        for: 10m
+        expr: 100 * avg_over_time(frigate_skipped_fps[15m]) / avg_over_time(frigate_camera_fps[15m]) > 1
+        for: 15m
         labels: { severity: warning, servicio: fenrir }
         annotations:
-          resumen: "El detector descarta frames en {{ $labels.camera_name }}"
-          descripcion: >-
-            Canario de T2: el detector CPU no da abasto. Es la señal temprana de la condición
-            de revocación de ADR-0002, antes de que la CPU sostenida lo delate.
-          runbook: "docs/06-monitoring/observability.md — I-3"
+          titulo: "Detector de Fenrir saturado en {{ $labels.camera_name }}"
+          resumen: 'Fenrir deja sin analizar el {{ $value | printf "%.1f" }} % de la imagen de {{ $labels.camera_name }}; el límite es 1 %'
+          descripcion: "Puede perder detecciones; la grabación sigue. Palancas de ADR-0009: menos objetos, cpuset. Runbook I-3 de Fenrir."
 
-      # --- RNF01: carga de la maquina. OJO con la serie que se elige --------------------
-      #
-      # `frigate_cpu_usage_percent` es POR PROCESO y relativa a UN nucleo: el detector marca
-      # 195,7 en un i3 de 4 hilos (≈2 nucleos). Un umbral de 70 sobre esas series estaria
-      # disparando siempre. La unica serie en escala 0-100 del sistema entero es la de
-      # `pid="frigate.full_system"`, y es la que se usa aqui.
-      #
-      # 70 y no 50: el presupuesto de RNF01 es <50 % sostenido, pero la media real ya es del
-      # 56 % (medido el 2026-09-09: min 40,8 / media 56,4 / max 75,0 en una hora). Una alerta
-      # a 50 estaria encendida a todas horas y no se podria distinguir "seguimos fuera de
-      # presupuesto, ya lo sabemos" de "esto ha empeorado". 70 marca el empeoramiento. El
-      # incumplimiento de RNF01 se sigue por la medicion de Gate 3, no por esta alerta.
       - alert: CpuNvrAlta
-        expr: frigate_cpu_usage_percent{pid="frigate.full_system"} > 70
+        expr: rate(fenrir_cpu_usage_seconds_total[15m]) > 1.4
         for: 15m
         labels: { severity: warning, servicio: fenrir }
         annotations:
-          resumen: "CPU del appliance al {{ $value }} % durante 15 min"
-          descripcion: >-
-            Es la CPU de la MAQUINA, no la de Frigate: incluye al resto de contenedores y al
-            enrutamiento. Para atribuir, comparar con `frigate_cpu_usage_percent{process="cpu0"}`
-            (el detector). Si el detector no ha subido, el NVR es la victima y no la causa, y
-            tocar `detect.fps` no arregla nada.
-          runbook: "docs/06-monitoring/observability.md — I-3"
+          titulo: "CPU alta en Fenrir"
+          resumen: 'Fenrir usa {{ $value | printf "%.2f" }} núcleos de media en 15 min; el límite es 1,4'
+          descripcion: "Palancas de ADR-0009: menos objetos, cpuset. Runbook I-3 de Fenrir."
 
-      # --- RNF03: memoria del propio Frigate -------------------------------------------
+      # --- RNF03 ----------------------------------------------------------------------
+      # Sin la cache de ficheros. El tmpfs de Frigate si cuenta: lleno, suele ser el almacen que no drena.
       - alert: FenrirMemoriaAlta
-        expr: frigate_mem_usage_percent > 80
-        for: 15m
+        expr: 100 * avg_over_time(fenrir_memory_bytes[15m]) / (fenrir_memory_limit_bytes > 0) > 80
+        for: 5m
         labels: { severity: warning, servicio: fenrir }
         annotations:
-          resumen: "Fenrir al {{ $value }} % de memoria"
-          descripcion: >-
-            Si el tmpfs está lleno el problema real es el disco, no la memoria: la caché no
-            drena al HDD y crece (acoplamiento T1→T7). Comprobarlo antes de tocar mem_limit.
-          runbook: "docs/06-monitoring/observability.md — I-6"
+          titulo: "Memoria alta en Fenrir"
+          resumen: 'Fenrir usa el {{ $value | printf "%.0f" }} % de su tope de memoria'
+          descripcion: "Mirar primero `docker exec fenrir-frigate df -h /tmp/cache`: lleno, el problema es el almacén. Runbook I-6 de Fenrir."
 
-# CPU, memoria y raíz del host: sus alertas viven en la plataforma (ADR-0010 §4).
-#
-# Respaldo atrasado o fallido: tambien en la plataforma, con las alertas de los demas respaldos (ADR-0011).
+# CPU, memoria y raiz del host: sus alertas viven en la plataforma (ADR-0010).
+# Respaldo atrasado o fallido: tambien en la plataforma, con los demas respaldos (ADR-0011).
