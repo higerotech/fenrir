@@ -1,0 +1,160 @@
+# Pruebas de las alertas de Fenrir. Ejecutar:
+#   promtool test rules deploy/prometheus/fenrir-rules.test.yml
+# Cada alerta: salta cuando debe y calla en el caso que mas se le parece.
+rule_files:
+  - fenrir-rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  - name: todo en marcha, ninguna alerta
+    interval: 30s
+    input_series:
+      - { series: 'up{job="fenrir"}', values: '1x120' }
+      - { series: 'fenrir_up', values: '1x120' }
+      - { series: 'fenrir_recolector_timestamp_seconds', values: '0+30x120' }
+      - { series: 'frigate_camera_fps{camera_name="cam_01"}', values: '4x120' }
+      - { series: 'frigate_skipped_fps{camera_name="cam_01"}', values: '0.03x120' }   # 0,75 %
+      - { series: 'fenrir_ultima_grabacion_timestamp_seconds{camera_name="cam_01"}', values: '0+30x120' }
+      - { series: 'frigate_storage_used_bytes{storage="/media/frigate/recordings"}', values: '80x120' }
+      - { series: 'frigate_storage_total_bytes{storage="/media/frigate/recordings"}', values: '100x120' }
+      - { series: 'frigate_storage_used_bytes{storage="/dev/shm"}', values: '99x120' }   # memoria, no almacen
+      - { series: 'frigate_storage_total_bytes{storage="/dev/shm"}', values: '100x120' }
+      - { series: 'fenrir_cpu_usage_seconds_total', values: '0+39x120' }   # 1,3 nucleos
+      - { series: 'fenrir_memory_bytes', values: '70x120' }
+      - { series: 'fenrir_memory_limit_bytes', values: '100x120' }
+    promql_expr_test:
+      - expr: count(ALERTS) or vector(0)
+        eval_time: 55m
+        exp_samples: [{ labels: '{}', value: 0 }]
+
+  - name: Fenrir se para del todo, y un reinicio suelto no avisa
+    interval: 30s
+    input_series:
+      - { series: 'fenrir_up', values: '1x40 0x3 1x40 0x40' }   # reinicio de 2 min en el 20; caida desde el 42
+    alert_rule_test:
+      - { eval_time: 25m, alertname: FenrirCaido, exp_alerts: [] }
+      - eval_time: 48m
+        alertname: FenrirCaido
+        exp_alerts:
+          - exp_labels: { severity: critical, servicio: fenrir }
+            exp_annotations:
+              titulo: "Fenrir caído"
+              resumen: "Fenrir no responde o se reinicia sin parar: las cámaras no se están grabando"
+              descripcion: "Ver `docker ps -a --filter name=fenrir` y `docker logs --tail 200 fenrir-frigate` en nidavellir. Runbook I-4 de Fenrir."
+
+  - name: Fenrir se reinicia en bucle, 1 min en pie y 1 min caido
+    interval: 30s
+    input_series:
+      - { series: 'fenrir_up', values: '1 1 0 0 1 1 0 0 1 1 0 0 1 1 0 0 1 1 0 0 1 1 0 0 1 1 0 0 1 1 0 0' }
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="FenrirCaido",alertstate="firing"})
+        eval_time: 14m
+        exp_samples: [{ labels: '{}', value: 1 }]
+
+  - name: el recolector se para y el fichero envejece
+    interval: 30s
+    input_series:
+      - { series: 'up{job="fenrir"}', values: '1x60' }
+      - { series: 'fenrir_recolector_timestamp_seconds', values: '0+30x20 600x40' }
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="FenrirSinMetricas",alertstate="firing"}) or vector(0)
+        eval_time: 12m
+        exp_samples: [{ labels: '{}', value: 0 }]
+      - expr: count(ALERTS{alertname="FenrirSinMetricas",alertstate="firing"})
+        eval_time: 17m
+        exp_samples: [{ labels: '{}', value: 1 }]
+
+  - name: nidavellir no sirve el fichero
+    interval: 30s
+    input_series:
+      - { series: 'up{job="fenrir"}', values: '0x20' }
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="FenrirSinMetricas",alertstate="firing"})
+        eval_time: 5m
+        exp_samples: [{ labels: '{}', value: 1 }]
+
+  - name: una camara cae, avisa solo de esa camara y solo una vez
+    interval: 30s
+    input_series:
+      - { series: 'fenrir_up', values: '1x80' }
+      - { series: 'frigate_camera_fps{camera_name="cam_01"}', values: '4x80' }
+      - { series: 'frigate_camera_fps{camera_name="cam_02"}', values: '4x10 0x70' }
+      - { series: 'fenrir_ultima_grabacion_timestamp_seconds{camera_name="cam_01"}', values: '0+30x80' }
+      - { series: 'fenrir_ultima_grabacion_timestamp_seconds{camera_name="cam_02"}', values: '0+30x10 300x70' }
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: CamaraCaida
+        exp_alerts:
+          - exp_labels: { severity: critical, servicio: fenrir, camera_name: cam_02 }
+            exp_annotations:
+              titulo: "Cámara cam_02 caída"
+              resumen: "La cámara cam_02 lleva 5 min sin enviar imagen"
+              descripcion: "Comprobar su alimentación, el Wi-Fi y su reserva DHCP. Runbook I-1 de Fenrir."
+      - { eval_time: 30m, alertname: CamaraSinGrabar, exp_alerts: [] }
+
+  - name: hay imagen pero no se graba
+    interval: 30s
+    input_series:
+      - { series: 'fenrir_up', values: '1x80' }
+      - { series: 'frigate_camera_fps{camera_name="cam_01"}', values: '4x80' }
+      - { series: 'fenrir_ultima_grabacion_timestamp_seconds{camera_name="cam_01"}', values: '0+30x10 300x70' }
+    alert_rule_test:
+      - { eval_time: 12m, alertname: CamaraSinGrabar, exp_alerts: [] }
+      - eval_time: 20m
+        alertname: CamaraSinGrabar
+        exp_alerts:
+          - exp_labels: { severity: critical, servicio: fenrir, camera_name: cam_01 }
+            exp_annotations:
+              titulo: "Cámara cam_01 sin grabar"
+              resumen: "La cámara cam_01 se ve, pero lleva más de 10 min sin guardar vídeo"
+              descripcion: "Comprobar el almacén en nidavellir: `df -h /srv/fenrir/media/` y `docker logs --tail 200 fenrir-frigate`. Runbook I-8 de Fenrir."
+
+  - name: el almacen se llena
+    interval: 30s
+    input_series:
+      - { series: 'frigate_storage_used_bytes{storage="/media/frigate/recordings"}', values: '88x60 95x60' }
+      - { series: 'frigate_storage_total_bytes{storage="/media/frigate/recordings"}', values: '100x120' }
+      - { series: 'frigate_storage_used_bytes{storage="/media/frigate/clips"}', values: '88x60 95x60' }   # mismo disco
+      - { series: 'frigate_storage_total_bytes{storage="/media/frigate/clips"}', values: '100x120' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 20m
+        exp_samples: [{ labels: '{alertname="DiscoNvrAlto"}', value: 1 }]
+      - expr: count(ALERTS{alertname="DiscoNvrCritico",alertstate="firing"})
+        eval_time: 40m
+        exp_samples: [{ labels: '{}', value: 1 }]
+
+  - name: se pasan los limites de RNF01 y RNF03
+    interval: 30s
+    input_series:
+      - { series: 'frigate_camera_fps{camera_name="cam_01"}', values: '4x120' }
+      - { series: 'frigate_skipped_fps{camera_name="cam_01"}', values: '0.08x120' }   # 2 %
+      - { series: 'fenrir_cpu_usage_seconds_total', values: '0+45x120' }              # 1,5 nucleos
+      - { series: 'fenrir_memory_bytes', values: '85x120' }
+      - { series: 'fenrir_memory_limit_bytes', values: '100x120' }
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: DetectorSaturado
+        exp_alerts:
+          - exp_labels: { severity: warning, servicio: fenrir, camera_name: cam_01 }
+            exp_annotations:
+              titulo: "Detector de Fenrir saturado en cam_01"
+              resumen: "Fenrir deja sin analizar el 2.0 % de la imagen de cam_01; el límite es 1 %"
+              descripcion: "Puede perder detecciones; la grabación sigue. Palancas de ADR-0009: menos objetos, cpuset. Runbook I-3 de Fenrir."
+      - eval_time: 50m
+        alertname: CpuNvrAlta
+        exp_alerts:
+          - exp_labels: { severity: warning, servicio: fenrir }
+            exp_annotations:
+              titulo: "CPU alta en Fenrir"
+              resumen: "Fenrir usa 1.50 núcleos de media en 15 min; el límite es 1,4"
+              descripcion: "Palancas de ADR-0009: menos objetos, cpuset. Runbook I-3 de Fenrir."
+      - eval_time: 50m
+        alertname: FenrirMemoriaAlta
+        exp_alerts:
+          - exp_labels: { severity: warning, servicio: fenrir }
+            exp_annotations:
+              titulo: "Memoria alta en Fenrir"
+              resumen: "Fenrir usa el 85 % de su tope de memoria"
+              descripcion: "Mirar primero `docker exec fenrir-frigate df -h /tmp/cache`: lleno, el problema es el almacén. Runbook I-6 de Fenrir."

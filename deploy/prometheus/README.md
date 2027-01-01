@@ -1,8 +1,5 @@
 # Observabilidad del NVR (ADR-0008)
 
-> **No instalada desde el 2026-09-11.** Se retiró de la plataforma junto con el despliegue (ver
-> `CHANGELOG.md`). Estos ficheros siguen siendo la especificación para el próximo.
-
 Estos ficheros son la **especificación** de la observabilidad del NVR. Se instalan en el
 proyecto que gobierna Prometheus, no en este repositorio.
 
@@ -12,23 +9,15 @@ trazados a los requisitos que los justifican.
 
 | Fichero | Qué es | Dónde se instala |
 |---|---|---|
-| `fenrir-job.yml` | Scrape de `fenrir:5000` por la red Docker compartida | Bloque `scrape_configs` del `prometheus.yml` |
-| `fenrir-rules.yml` | 7 alertas del NVR | Directorio de reglas, como `rules/fenrir-alertas.yml` |
+| `fenrir-job.yml` | Lectura de `fenrir.prom`, que escribe `deploy/metricas/` y sirve Thor | Bloque `scrape_configs` del `prometheus.yml` |
+| `fenrir-rules.yml` | 9 alertas del NVR | Directorio de reglas, como `rules/fenrir-alertas.yml` |
+| `fenrir-rules.test.yml` | Sus pruebas, con `promtool test rules` | En ningún sitio: corren en el CI de este repositorio |
 
 ## El dashboard vive en la plataforma, no aqui
 
-Los paneles de Fenrir los gobierna `higerotech/yggdrasil`. **Hoy no existen alli**: se retiraron
-con el despliegue. El JSON (uid `fenrir-nvr`, 14 paneles) se recupera de su historial de git, en el
-commit `f11fae8`: `deploy/grafana/dashboards/fenrir/fenrir-nvr.json`. Al contrario que las reglas, el dashboard **no** se duplica aqui: Grafana lo
-gobierna la plataforma y un JSON de 14 paneles mantenido en dos sitios se desincroniza
-el primer dia.
-
-Lo que si sigue viviendo aqui es **el umbral y su porque**. Los paneles dibujaban los
-mismos numeros que las alertas de este directorio, para que panel y alerta no puedan
-contradecirse: 50 % de CPU (presupuesto RNF01) y 70 % (CpuNvrAlta), 47 % de memoria
-(donde el appliance baja de los 4 GB de RNF03), 80 % por proceso (FenrirMemoriaAlta) y
-0,5 fps de media en 10 min (DetectorSaturado). Si cambia un umbral aqui, hay que
-cambiarlo alli al reinstalarlos.
+El panel «Fenrir · cámaras» está en `higerotech/yggdrasil`: `deploy/grafana/dashboards/fenrir-nvr.json`. No se duplica aquí:
+mantenido en dos sitios se desincroniza el primer día. Dibuja los mismos umbrales que las alertas de este directorio: si
+cambia uno aquí, hay que cambiarlo allí.
 
 ## Las anotaciones van en castellano por una razon
 
@@ -54,8 +43,7 @@ CPU, memoria, swap y raíz de `nidavellir` las publica Thor, el recolector de la
 
 ## Instalación
 
-Se hace en HIG-355, con el recolector de ADR-0010: `fenrir-job.yml` todavía apunta a `fenrir:5000`, que desde el
-appliance ya no se alcanza. Validar con `promtool` **antes** de recargar Prometheus.
+Paso 8ter del [runbook](../../docs/05-deployment/deployment.md). Validar con `promtool` antes de copiar las reglas a la plataforma.
 
 ## Redundancia deliberada en el disco
 

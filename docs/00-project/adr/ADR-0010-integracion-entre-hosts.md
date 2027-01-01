@@ -4,7 +4,8 @@
 * **Fecha:** 2026-12-27
 * **Decisores:** Jeremi
 * **Fase AI-DLC:** 02-design
-* **Versión:** 1.2.0 (2026-12-27: valor `stopped` de Frigate 0.18, HIG-340; métricas de host con Thor, HIG-345)
+* **Versión:** 1.3.0 (2026-12-27: valor `stopped` de Frigate 0.18, HIG-340; métricas de host con Thor, HIG-345; 2027-01-01:
+  última grabación por cámara, HIG-355)
 * **ID:** ADR-0010
 * **Supersede / Superseded-by:** sustituye el apartado **Red** de ADR-0008; el resto de ADR-0008 sigue vigente
 * **Controles OWASP afectados:** A01 (cuenta MQTT de solo escritura), A02 (el 5000 sigue sin publicarse), A04
@@ -84,7 +85,8 @@ Frigate publica más tópicos bajo `frigate/#`. No forman parte del contrato: us
 | `frigate_detector_inference_speed_seconds` | Frigate | Deriva del detector |
 | `frigate_storage_used_bytes`, `frigate_storage_total_bytes` | Frigate | T1 |
 | `frigate_cpu_usage_percent` y `frigate_mem_usage_percent`, solo del sistema completo | Frigate | Diagnóstico |
-| `fenrir_cpu_usage_seconds_total`, `fenrir_memory_bytes`, `fenrir_memory_limit_bytes` | cgroup | RNF01, RNF03 |
+| `fenrir_cpu_usage_seconds_total`, `fenrir_memory_bytes` (sin la caché de ficheros), `fenrir_memory_limit_bytes` | cgroup | RNF01, RNF03 |
+| `fenrir_ultima_grabacion_timestamp_seconds`, por cámara | `frigate.db` | `CamaraSinGrabar`: la cámara se ve pero no se guarda |
 | `host:cpu_pct:5m{host="nidavellir"}` | Thor y una regla de la plataforma | RNF01, CPU del host |
 | `yggdrasil_memoria_disponible_bytes`, `yggdrasil_swap_usado_bytes` | Thor | RNF03 |
 | `yggdrasil_fs_libre_bytes`, `yggdrasil_fs_tamano_bytes` | Thor | T1 |
@@ -92,7 +94,7 @@ Frigate publica más tópicos bajo `frigate/#`. No forman parte del contrato: us
 | `fenrir_recolector_timestamp_seconds` | Recolector | Detectar un fichero viejo |
 
 **`up{job="fenrir"}` deja de servir para saber si Fenrir vive.** Ahora mide el servidor de ficheros, que responde
-aunque Frigate esté parado. `FenrirCaido` pasa a `fenrir_up == 0`, más una alerta si el fichero envejece (HIG-355).
+aunque Frigate esté parado. `FenrirCaido` mira `fenrir_up`, y `FenrirSinMetricas` avisa si el fichero envejece (HIG-355).
 
 ## Alternativas consideradas
 

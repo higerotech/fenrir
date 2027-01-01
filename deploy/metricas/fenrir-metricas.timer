@@ -1,0 +1,11 @@
+# Instalar en /etc/systemd/system/ (runbook, Paso 8ter).
+[Unit]
+Description=Fenrir: metricas cada 30 s
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=30s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

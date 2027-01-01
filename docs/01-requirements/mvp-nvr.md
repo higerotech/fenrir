@@ -114,7 +114,7 @@ ADR-0009.
 | RNF01 | CPU del host | ≤50 % | Media de 24 h | Métricas de host, en Prometheus |
 | RNF01 | Frames sin analizar, por cámara | ≤1 % | Media de 15 min | `frigate_skipped_fps` / `frigate_camera_fps` |
 | RNF03 | Memoria disponible del host | ≥4 GB | Mínimo en 24 h | Métricas de host, en Prometheus |
-| RNF03 | Memoria del contenedor de Fenrir | ≤80 % de sus 3 GB | Media de 15 min | `frigate_mem_usage_percent` |
+| RNF03 | Memoria del contenedor de Fenrir | ≤80 % de sus 3 GB | Media de 15 min | `fenrir_memory_bytes`, sin la caché de ficheros |
 
 Las de host las publica Thor (HIG-345) y las del contenedor, el recolector de Fenrir (HIG-355): las series
 están en ADR-0010. Sin las dos, la prueba de carga no puede cerrar estos requisitos.

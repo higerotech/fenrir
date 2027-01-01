@@ -1,0 +1,16 @@
+# Instalar en /etc/systemd/system/ (runbook, Paso 8ter).
+[Unit]
+Description=Fenrir: recolecta metricas para la plataforma (ADR-0010)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/fenrir-recolectar.sh
+Nice=10
+TimeoutStartSec=60
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+ProtectSystem=strict
+# La base esta en modo WAL: leerla exige poder escribir su -shm
+ReadWritePaths=/var/lib/yggdrasil-thor /srv/fenrir/config

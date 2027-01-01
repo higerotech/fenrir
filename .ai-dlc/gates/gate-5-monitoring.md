@@ -2,8 +2,8 @@
 
 > Artefacto: `docs/06-monitoring/observability.md`.
 >
-> **Sin observabilidad activa desde el 2026-09-11.** El job y las alertas se retiraron de la
-> plataforma junto con el despliegue (ver `CHANGELOG.md`).
+> El recolector corre en `nidavellir` desde el 2027-01-01 (HIG-355). El job, las alertas y el panel llegan con la release de
+> Yggdrasil; falta ver una alerta real en el móvil.
 
 - [ ] SLIs/SLOs definidos con su fuente de medida (CPU del host, % de disco, uptime por cámara,
       latencia de vivo, retraso evento→MQTT) y error budget

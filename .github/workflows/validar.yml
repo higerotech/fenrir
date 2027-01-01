@@ -35,5 +35,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq age sqlite3 shellcheck > /dev/null
-          shellcheck -S warning deploy/backup/*.sh deploy/camaras/*.sh
+          shellcheck -S warning deploy/backup/*.sh deploy/camaras/*.sh deploy/metricas/*.sh
           bash deploy/backup/prueba.sh
+      - name: El recolector solo saca lo permitido, y las alertas saltan cuando deben (ADR-0010)
+        if: ${{ !cancelled() }}
+        env:
+          PROM: prom/prometheus@sha256:5ce7540c3c00ef4ab0c9d2c995c6a5b9c421f44b4a115d97a2c7af3b1c21cbb0   # v3.14.0
+        run: |
+          bash deploy/metricas/prueba.sh
+          docker run --rm -v "$PWD/deploy/prometheus:/p:ro" --entrypoint promtool "$PROM" check rules /p/fenrir-rules.yml
+          docker run --rm -v "$PWD/deploy/prometheus:/p:ro" --entrypoint promtool "$PROM" test rules /p/fenrir-rules.test.yml
